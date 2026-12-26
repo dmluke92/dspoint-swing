@@ -1,0 +1,261 @@
+/* 스윙 랩 계산부: 관절 좌표 → 다섯 동작 찾기 → 교과서 선으로 확인.
+   좌표는 화면 높이를 1로 본 값(x도 같은 단위), y는 아래로 갈수록 커진다.
+   sample = {t, p:[{x,y,v}×33]}  (MediaPipe Pose 번호) */
+(function (root) {
+  'use strict';
+  const mid = (a, b) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
+  const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+
+  function body(p) {
+    const sh = mid(p[11], p[12]), hip = mid(p[23], p[24]), ank = mid(p[27], p[28]), head = mid(p[7], p[8]);
+    return {sh, hip, ank, head, wr: mid(p[15], p[16]), torso: Math.hypot(sh.x - hip.x, sh.y - hip.y),
+      len: Math.hypot(ank.x - head.x, ank.y - head.y)};
+  }
+  const usable = s => !!(s.p && [11, 12, 23, 24].every(i => s.p[i].v >= .4) && Math.max(s.p[15].v, s.p[16].v) >= .2);
+
+  /* 손 높이: 골반 0, 어깨 1. 스윙은 낮음(어드레스) → 높음(톱) → 낮음(임팩트) → 높음(피니시) */
+  function track(samples) {
+    const ok = samples.filter(usable);
+    if (ok.length < 8) return null;
+    const T = median(ok.map(s => body(s.p).torso));
+    return ok.map(s => { const b = body(s.p); return {t: s.t, h: (b.hip.y - b.wr.y) / T, x: b.wr.x / T, y: b.wr.y / T, bx: b.hip.x / T}; });
+  }
+  const HIGH = .55, LOW = .4;
+
+  // 한 장면만 튄 값을 지운다. 손이 가려져 앞뒤 장면이 빠진 곳은 진짜 임팩트일 수 있어 그대로 둔다
+  const smooth = k => k.map((s, i) => {
+    const w = k.slice(Math.max(0, i - 1), i + 2).filter(q => Math.abs(q.t - s.t) < .1);
+    if (w.length < 3) return s;
+    return {...s, h: median(w.map(q => q.h)), x: median(w.map(q => q.x)), y: median(w.map(q => q.y))};
+  });
+
+  /* 마지막 풀스윙을 고른다(연습 스윙 뒤에 실제로 치는 경우가 많다) */
+  function findSwing(samples) {
+    const raw = track(samples);
+    // 손목이 한 장면만 튀는 일이 있어 고른 값으로 먼저 찾고, 너무 빨라 못 찾으면 원래 값으로 본다
+    return raw && (pickSwing(smooth(raw)) || pickSwing(raw));
+  }
+  function pickSwing(k) {
+    const runs = [];                             // 손이 높은 구간들
+    k.forEach((s, i) => {
+      if (s.h < HIGH) return;
+      const r = runs[runs.length - 1];
+      if (r && !k.slice(r.b, i).some(q => q.h < LOW)) r.b = i; else runs.push({a: i, b: i});
+    });
+    const found = [];
+    for (let n = 1; n < runs.length; n++) {
+      const A = runs[n - 1], F = runs[n], span = k.slice(A.b, F.a + 1);
+      const dip = span.reduce((m, s) => s.h < m.h ? s : m), up = k.slice(A.a, A.b + 1).reduce((m, s) => s.h > m.h ? s : m);
+      const start = k[A.a].t, rise = A.a && up.t - k[A.a - 1].t;
+      // 톱에서 잠깐 머물면 가장 높은 순간이 잴 때마다 달라진다. 톱을 떠나는 때부터 내려온 시간을 센다
+      const leave = k.slice(A.a, A.b + 1).filter(s => s.h > up.h - .15).pop();
+      // 어드레스에서 올라온 적이 있고, 올라간 것보다 훨씬 천천히 내려오지 않아야 한다(피니시 뒤에 클럽을 내리는 동작을 거른다)
+      if (!k.slice(0, A.a).some(s => s.h < LOW) || dip.t - leave.t > rise * 1.6 + .2) continue;
+      const down = k.filter(s => s.t >= up.t && s.t <= dip.t);
+      const drop = Math.max(...down.map((s, i) => i ? (down[i - 1].h - s.h) / Math.max(.03, s.t - down[i - 1].t) : 0));
+      found.push({top: up.t, impact: dip.t, highFrom: start, finishFrom: k[F.a].t, drop});
+    }
+    // 다운스윙은 손이 가장 빨리 내려오는 동작이다. 피니시 뒤에 클럽을 내리는 느린 동작은 뺀다
+    const fastest = Math.max(...found.map(s => s.drop));
+    return found.filter(s => s.drop > fastest * .5).pop() || null;
+  }
+
+
+  /* 촘촘히 다시 잰 좌표로 다섯 순간의 시각을 정한다 */
+  function findPositions(samples, sw) {
+    const k = smooth(track(samples));
+    const before = k.filter(s => s.t < sw.impact);
+    const top = before.filter(s => s.t >= sw.highFrom - .3).reduce((m, s) => s.h > m.h ? s : m);
+    // 임팩트: 톱 다음에 손이 가장 낮은 순간. 흔들림을 줄이려고 바닥 근처 시각의 가운데를 쓴다
+    const down = k.filter(s => s.t > top.t && s.t < sw.finishFrom + .001), low = down.reduce((m, s) => s.y > m.y ? s : m);
+    const floor = down.filter(s => Math.abs(s.t - low.t) < .1 && low.y - s.y < .02);
+    const impact = (floor[0].t + floor[floor.length - 1].t) / 2;
+    // 어드레스: 톱에서 거꾸로 가며 손이 낮고 거의 멈춘 마지막 순간
+    const up = k.filter(s => s.t < top.t), speed = (a, b) => Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1e-3, b.t - a.t);
+    const v = up.map((s, i) => i ? speed(up[i - 1], s) : 0), fast = Math.max(...v.slice(1));
+    // 테이크어웨이 초반도 느려서, 손이 어드레스 높이(톱 직전 3초의 가장 낮은 쪽)에 있을 때만 인정한다
+    const lows = up.filter(s => s.t > top.t - 3).map(s => s.h).sort((a, b) => a - b), rest = Math.min(LOW, lows[lows.length >> 3] + .12);
+    let i = up.length - 1;
+    while (i > 0 && !(up[i].h < rest && v[i] < fast * .12)) i--;
+    if (i <= 0) { const lowest = up.reduce((m, s, n) => s.y > up[m].y ? n : m, 0); i = lowest; }
+    const address = i === 0 || up[i].t < .15 && v[i] >= fast * .12 ? null : up[i].t;   // null: 이미 움직이는 중에 시작한 영상
+    // 백스윙: 손이 가슴 높이를 지나는 순간(앞쪽 팔이 지면과 거의 나란한 때)
+    const q = k.findIndex(s => s.t > address && s.t < top.t && s.h >= .62), a0 = k[q - 1], b0 = k[q];
+    const back = q > 0 ? {t: a0.t + (b0.t - a0.t) * Math.min(1, Math.max(0, (.62 - a0.h) / (b0.h - a0.h || 1)))} : {t: (address + top.t) / 2};
+    // 피니시: 임팩트 뒤 손이 높이 올라간 다음 움직임이 가장 잦아든 순간
+    const aft = k.filter(s => s.t > impact), hi = aft.find(s => s.h >= HIGH) || aft[aft.length - 1];
+    const lower = aft.find(s => s.t > hi.t && s.h < LOW), end = aft.filter(s => s.t >= hi.t && !(lower && s.t >= lower.t));   // 클럽을 내리기 전까지
+    const peak = Math.max(...aft.map((s, n) => n ? speed(aft[n - 1], s) : 0));
+    const calm = (s, n) => n > 0 && speed(end[n - 1], s) < peak * .12, hold = (impact - top.t) * .8;   // 잠깐이 아니라 멈춰 있어야 피니시
+    const fin = end.find((s, n) => calm(s, n) && end.every((q, m) => q.t < s.t || q.t > s.t + hold || calm(q, m))) ||
+      end.filter(s => s.t <= hi.t + 4 * hold).pop() || hi;
+    return {A: address, B: back.t, T: top.t, I: impact, F: fin.t};
+  }
+
+  /* 공 후보: 톱 앞뒤에는 있고 친 뒤에는 없는, 바닥보다 밝은 작은 점들.
+     A,T,F,G = 톱 조금 전·톱·친 뒤 두 장면의 밝기 배열(w×h), d = 공 지름(칸). 후보마다 칸 번호 목록을 돌려준다 */
+  const BALL = 22;                               // 밝기 0~255에서 이만큼 달라져야 공으로 본다
+  function findBalls(A, T, F, G, w, h, d) {
+    const on = i => T[i] - F[i] > BALL && T[i] - G[i] > BALL && Math.abs(A[i] - T[i]) < BALL;
+    const seen = new Uint8Array(w * h), full = d * d * .785;
+    const found = [];
+    for (let i = 0; i < w * h; i++) {
+      if (seen[i] || !on(i)) continue;
+      const cells = [i]; seen[i] = 1;
+      let l = w, r = 0, t = h, b = 0, gap = 0;
+      for (let n = 0; n < cells.length; n++) {
+        const c = cells[n], x = c % w, y = (c - x) / w;
+        l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); gap += T[c] - (F[c] + G[c]) / 2;
+        for (const q of [x && c - 1, x < w - 1 && c + 1, c - w, c + w]) if (q > 0 && q < w * h && !seen[q] && on(q)) { seen[q] = 1; cells.push(q); }
+      }
+      const W = r - l + 1, H = b - t + 1;
+      if (cells.length < full * .25 || W > d * 1.9 || H > d * 1.9 || W > H * 2.2 || H > W * 2.2 || cells.length < W * H * .45) continue;
+      found.push({cells, gap: gap / cells.length});
+    }
+    return found.sort((a, b) => b.gap - a.gap).slice(0, 12).map(f => f.cells);
+  }
+  /* 임팩트: 후보 가운데 딱 한 번 사라지고 다시 나타나지 않는 점이 공이다. 그 점이 있던 마지막 장면의 시각.
+     그림자나 발은 서서히 변하거나 왔다 갔다 해서 걸러진다. frames = [{t, a: 밝기 배열}] */
+  function leaveTime(balls, T, F, frames) {
+    for (const cells of balls) {
+      const diff = (X, Y) => cells.reduce((s, i) => s + Math.abs(X[i] - Y[i]), 0), full = diff(F, T);
+      const gone = frames.map(f => diff(f.a, T) / full), n = gone.findIndex(g => g > .5);
+      if (n > 1 && n < frames.length - 2 && gone.slice(0, n).every(g => g < .42) && gone.slice(n + 1).every(g => g > .62)) return frames[n - 1].t;
+    }
+    return null;
+  }
+
+  /* 찾은 장면이 말이 되는지: 어드레스와 임팩트에서는 손이 내려와 있고 톱에서는 올라가 있다 */
+  function plausible(key) {
+    const h = k => { const b = body(key[k].p); return (b.hip.y - b.wr.y) / b.torso; };
+    return h('A') < HIGH && h('I') < HIGH && h('T') > Math.max(h('A'), h('I')) + .3;
+  }
+
+  /* 정면이면 어깨가 넓게, 후방이면 겹쳐 보인다. */
+  function findView(p) {
+    const b = body(p), w = Math.abs(p[11].x - p[12].x) / b.torso, stance = Math.abs(p[27].x - p[28].x) / b.len;
+    return w > .55 && stance > .2 ? 'face' : w < .42 ? 'dtl' : 'slant';
+  }
+
+  /* ───── 교과서 선으로 확인 (TPI 레벨 1 영상 진단선) ─────
+     key[단계] = {p, edge:{l,r}}  edge = 골반 높이에서 몸 윤곽의 왼쪽·오른쪽 끝(x)
+     값은 어드레스 때 머리~발목 길이를 100으로 본 %. need 이상이어야 "보임"으로 본다.
+     임팩트 머리 높이 2%는 교재의 '2~3cm만 떠도 양성'(약 3cm), 나머지 need는 교과서 수치가 아니라 측정 흔들림을 넘기 위한 여유다.
+     tall·knee·flat·arm은 %가 아니라 각도(°)다. 체형마다 정답이 달라서 누가 봐도 벗어난 값만 잡는다.
+     soft: 교재 선에서 벗어나기는 했지만 문제라고 부르기엔 작은 값('조금'). bend는 교재의 척추 각도선(자세 상실)이다. */
+  const SKEW = 9;
+  const CHECKS = {
+    face: [
+      {id: 'level', at: 'A', name: '어깨 기울기', need: 2, soft: 0},
+      {id: 'drift', at: 'B', name: '머리 옆 이동', need: 6, soft: 3},
+      {id: 'rsa', at: 'T', name: '상체 기울기', need: 3, soft: 0},
+      {id: 'sway', at: 'T', name: '골반이 옆으로 밀림', need: 4, soft: 2},
+      {id: 'hang', at: 'I', name: '앞발로 옮겨 가기', need: 3, soft: 0},
+      {id: 'arm', at: 'I', name: '앞팔 펴짐', need: 30, soft: 15},
+      {id: 'stand', at: 'F', name: '앞발 위에 서기', need: 9, soft: 5}
+    ],
+    dtl: [
+      {id: 'tall', at: 'A', name: '상체 숙임', need: 75, soft: 71},
+      {id: 'knee', at: 'A', name: '무릎 굽힘', need: 178, soft: 172},
+      {id: 'up', at: 'B', name: '머리 높이', need: 4, soft: 2},
+      {id: 'flat', at: 'T', name: '어깨 기울기', need: 80, soft: 70},
+      {id: 'bendT', at: 'T', name: '숙인 각도', need: 10, soft: 4},
+      {id: 'deep', at: 'T', name: '엉덩이 자리', need: 4, soft: 2},
+      {id: 'bend', at: 'I', name: '숙인 각도', need: 10, soft: 4},
+      {id: 'ee', at: 'I', name: '엉덩이 자리', need: 4, soft: 2},
+      {id: 'rise', at: 'I', name: '머리 높이', need: 2, soft: 1},
+      {id: 'hold', at: 'F', name: '균형 잡고 서기', need: 8, soft: 4}
+    ]
+  };
+  const DEG = 180 / Math.PI;
+  const angle = (a, b, c) => { const d = Math.abs(Math.atan2(a.y - b.y, a.x - b.x) - Math.atan2(c.y - b.y, c.x - b.x)) * DEG; return d > 180 ? 360 - d : d; };
+
+  /* 돌려주는 값: v = 문제 쪽으로 간 정도, 그리고 화면에 그릴 것.
+     line·now = 세로선과 지금 자리(x), level·now = 가로선과 지금 높이(y), pts = 이어 그을 관절 */
+  function measure(view, key, samples = []) {
+    const {A, B = {}, T, I, F = {}} = key, a = body(A.p), t = body(T.p), i = body(I.p), L = a.len, pc = v => v / L * 100;
+    // 손에 들고 찍으면 화면이 움직인다. 그 구간에 땅에 붙어 있는 발목을 기준으로 어드레스 선을 옮긴다.
+    // 발목 위치도 몇 % 흔들려서, 옮긴 선과 원래 선 두 가지로 봐도 나왔을 때만 인정한다(더 작은 값을 쓴다)
+    const shift = (k, foot) => ({x: k.p[foot].x - A.p[foot].x, y: k.p[foot].y - A.p[foot].y});
+    // 치마·수건·그림자가 윤곽을 흐린다. 골반 관절도 같은 쪽으로 움직였을 때만 윤곽 값을 믿는다
+    const agree = (gap, hip) => pc(hip) > .5 ? gap : Math.min(gap, hip);
+    if (view === 'dtl') {
+      const ball = a.wr.x >= a.hip.x ? 1 : -1, rear = e => ball > 0 ? e.l : e.r;   // 공은 손이 있는 쪽
+      // 공이 오른쪽에 보이면 오른손잡이: 앞다리 = 왼쪽
+      const front = ball > 0 ? 27 : 28, trail = ball > 0 ? [24, 26, 28] : [23, 25, 27], [lead, back] = ball > 0 ? [11, 12] : [12, 11];
+      // 두 발이 타깃 라인 방향으로 겹쳐 보이지 않으면 카메라가 틀어진 것. 그때는 골반이 돌기만 해도 앞으로 나온 것처럼 보인다
+      const square = pc(Math.abs(A.p[27].x - A.p[28].x)) <= SKEW;
+      const seat = k => {
+        if (!square || !A.edge || !k.edge) return null;
+        const m = shift(k, front), line = rear(A.edge) + m.x, now = rear(k.edge);
+        return {v: pc(agree(Math.min((now - line) * ball, (now - rear(A.edge)) * ball), (body(k.p).hip.x - a.hip.x - Math.max(0, m.x * ball) * ball) * ball)), line, now};
+      };
+      const head = k => { if (!k.p) return null; const m = shift(k, front), y = body(k.p).head.y; return {v: pc(Math.min(a.head.y + m.y, a.head.y) - y), level: a.head.y + m.y, now: y}; };
+      const tilt = b => 90 - Math.atan2(b.hip.y - b.sh.y, (b.sh.x - b.hip.x) * ball) * DEG;   // 상체가 앞으로 숙은 각도
+      const upright = k => { const b = body(k.p); return {v: tilt(a) - tilt(b), pts: [b.sh, b.hip]}; };
+      const leg = trail.map(n => A.p[n]);
+      const after = F.p ? samples.filter(s => usable(s) && s.t >= F.t && s.t <= F.t + .6).map(s => s.p[23].x + s.p[24].x - 2 * s.p[front].x) : [];
+      return {
+        tall: {v: 90 - Math.atan2((a.sh.x - a.hip.x) * ball, a.hip.y - a.sh.y) * DEG, pts: [a.sh, a.hip]},
+        knee: {v: angle(...leg), pts: leg},
+        up: head(B),
+        flat: {v: 90 - Math.atan2(T.p[lead].y - T.p[back].y, Math.abs(T.p[lead].x - T.p[back].x)) * DEG, pts: [T.p[back], T.p[lead]]},
+        bendT: upright(T), bend: upright(I),
+        deep: seat(T), ee: seat(I), rise: head(I),
+        // 피니시 뒤 0.4초도 찍히지 않았으면 균형은 말하지 않는다
+        hold: after.length > 4 ? {v: pc((Math.max(...after) - Math.min(...after)) / 2), pts: [mid(F.p[23], F.p[24]), F.p[front]]} : null
+      };
+    }
+    const target = t.wr.x < a.wr.x ? 1 : -1, trail = e => target > 0 ? e.l : e.r, lead = e => target > 0 ? e.r : e.l;
+    const footAt = (p, dir) => p[27].x * dir > p[28].x * dir ? 27 : 28, front = footAt(A.p, target), rearFoot = footAt(A.p, -target);
+    const [sh, el, wr, other] = target > 0 ? [11, 13, 15, 12] : [12, 14, 16, 11];   // 앞쪽(타깃 쪽) 팔
+    const mt = shift(T, rearFoot), mi = shift(I, front), foot = I.p[front].x, line = A.edge && trail(A.edge) + mt.x;
+    const b = B.p && body(B.p), mb = B.p && shift(B, rearFoot), f = F.p && body(F.p);
+    return {
+      target,
+      // 오른손이 아래에 있어서 앞쪽 어깨가 조금 높은 게 자연스럽다
+      level: {v: pc(A.p[sh].y - A.p[other].y), pts: [A.p[other], A.p[sh]]},
+      drift: b ? {v: pc(Math.min((a.head.x - b.head.x) * target, (a.head.x + mb.x - b.head.x) * target)), line: a.head.x + mb.x, now: b.head.x, high: true} : null,
+      // 어드레스부터 머리가 타깃 쪽이면 카메라가 정면이 아닐 수 있어서 판단하지 않는다
+      rsa: pc((a.head.x - a.hip.x) * target) > 3 ? null : {v: pc((t.head.x - t.hip.x) * target), line: t.hip.x, now: t.head.x, high: true},
+      sway: A.edge && T.edge ? {v: pc(agree(Math.min((line - trail(T.edge)) * target, (trail(A.edge) - trail(T.edge)) * target), (a.hip.x - t.hip.x) * target + Math.min(0, mt.x * target))), line, now: trail(T.edge)} : null,
+      // 앞쪽 엉덩이가 앞발 선에 못 미치고, 골반도 어드레스보다 앞으로 가지 않았을 때만 뒤에 남은 것으로 본다
+      hang: I.edge ? {v: Math.min(pc((foot - lead(I.edge)) * target), pc(Math.min((a.hip.x + mi.x - i.hip.x) * target, (a.hip.x - i.hip.x) * target)) + 3), line: foot, now: lead(I.edge)} : null,
+      arm: {v: 180 - angle(I.p[sh], I.p[el], I.p[wr]), pts: [I.p[sh], I.p[el], I.p[wr]]},
+      stand: f ? {v: pc((F.p[front].x - f.hip.x) * target), line: F.p[front].x, now: f.hip.x} : null
+    };
+  }
+
+  /* 같은 장면을 따로 두 번 읽은 값이 어긋나면 몸을 잘못 짚은 것이다(어두워서 팔이 묻힌 영상 등).
+     잘 읽은 영상은 상체 기울기 7도, 자리 5% 안에서 맞았다 */
+  const TWICE = {tilt: 8, gap: .06, near: .05};
+  function sameTwice(k, samples) {
+    const s = samples.filter(usable).reduce((m, x) => m && Math.abs(m.t - k.t) <= Math.abs(x.t - k.t) ? m : x, null);
+    if (!k.p || !s || !(Math.abs(s.t - k.t) < TWICE.near)) return true;   // 견줄 장면이 없으면 판단하지 않는다
+    const a = body(k.p), b = body(s.p), lean = q => Math.atan2(q.sh.x - q.hip.x, q.hip.y - q.sh.y) * DEG;
+    return Math.abs(lean(a) - lean(b)) < TWICE.tilt && ['sh', 'hip', 'head'].every(n => Math.hypot(a[n].x - b[n].x, a[n].y - b[n].y) < TWICE.gap * a.len);
+  }
+
+  function diagnose(view, key, samples = []) {
+    const read = measure(view, key, samples), sure = Object.fromEntries(Object.keys(key).map(k => [k, sameTwice(key[k], samples)]));
+    const m = Object.fromEntries(CHECKS[view].filter(c => sure.A && sure[c.at]).map(c => [c.id, read[c.id]]));   // 어드레스가 기준이라 A가 틀리면 모두 모른다
+    return CHECKS[view].map(c => ({...c, ...(m[c.id] || {v: null}), doubt: !(sure.A && sure[c.at]), found: !!m[c.id] && m[c.id].v >= c.need, some: !!m[c.id] && m[c.id].v >= c.soft && m[c.id].v < c.need}));
+  }
+
+  /* 같은 장면을 따로 두 번 읽었을 때 열 번 중 아홉 번은 이 안에서 맞았다(영상 122개). 단위는 각 항목과 같다(° 또는 %).
+     엉덩이 자리·골반 밀림·균형·옮겨 가기는 따로 재지 않아 적지 않는다 */
+  const ERR = {tall: 2, knee: 5, up: 2, flat: 3, bendT: 2, bend: 3, rise: 3, level: 2, drift: 3, rsa: 1, arm: 6, stand: 3};
+
+  /* 찍기 전 안내. p = 화면 높이를 1로 본 좌표, aspect = 화면 너비/높이. ok일 때만 "거리 맞음" */
+  function frameTip(p, aspect) {
+    if (!p || !usable({p})) return {ok: false, text: '화면 안에 서기'};
+    const b = body(p), xs = [11, 12, 15, 16, 23, 24, 27, 28].map(i => p[i].x), feet = Math.min(p[27].v, p[28].v) >= .5;
+    if (!feet || b.ank.y + .05 * b.len > .98 || b.head.y - .12 * b.len < .03) return {ok: false, text: '조금 뒤로'};
+    if (b.len < .35) return {ok: false, text: '조금 가까이'};
+    if (Math.min(...xs) < .04 * aspect || Math.max(...xs) > .96 * aspect) return {ok: false, text: '가운데로'};
+    return findView(p) === 'slant' ? {ok: false, text: '정면이나 후방으로'} : {ok: true, text: '거리 맞음'};
+  }
+
+  const api = {body, ERR, frameTip, usable, track, findSwing, findPositions, findBalls, leaveTime, plausible, findView, measure, diagnose, median, mid};
+  if (typeof module !== 'undefined') module.exports = api; else root.Swing = api;
+})(this);

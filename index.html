@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e12">
+<title>D's Point SWING LAB | 이동민 프로</title>
+<meta name="description" content="스윙 영상 1개로 어드레스·백스윙·톱·임팩트·피니시 확인. 영상은 전송되지 않습니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="D's Point SWING LAB 골프 스윙 분석">
+<meta property="og:description" content="스윙 영상 1개로 어드레스·백스윙·톱·임팩트·피니시 확인">
+<meta property="og:url" content="https://dmluke92.github.io/dspoint-swing/">
+<meta property="og:image" content="https://dmluke92.github.io/dspoint-swing/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="canonical" href="https://dmluke92.github.io/dspoint-swing/">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 어두운 바탕. 형광 연두 = 누를 곳과 재는 선, 주황 = 조금 벗어남, 빨강 = 확인 필요 */
+:root{--bg:#0a0e12;--card:#141b21;--line:#ffffff24;--lime:#d9ff43;--ink:#141a00;--soft:#b3bfc9;--amber:#ffb84a;--red:#ff7a5c;--pad:20px}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--bg)}
+body{background:var(--bg);color:#fff;font:500 17px/1.55 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;letter-spacing:-.015em;word-break:keep-all;overflow-wrap:anywhere;overflow-x:hidden;overflow-x:clip}
+h1,h2,.num{font-weight:800;letter-spacing:-.045em;line-height:1.15}
+button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{font:inherit;letter-spacing:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+a{color:inherit}
+ul{list-style:none}
+:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+h1:focus{outline:none}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;padding:8px 14px;border-radius:14px;background:var(--lime);color:var(--ink);font-weight:800;font-size:18px;line-height:1.25;letter-spacing:-.03em;text-align:center;text-decoration:none}
+.btn:active{transform:scale(.98)}
+.btn.q{background:#2a3137;color:#fff;font-weight:700}
+.under{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:5px}
+.small{font-size:14px;line-height:1.55;color:var(--soft)}
+.k{font-size:15px;color:var(--soft)}
+dl div{display:grid;grid-template-columns:4em 1fr;padding:12px 0;border-top:1px solid var(--line)}
+dt{color:var(--soft)}
+dd{font-weight:600}
+.lime{color:var(--lime)}.amber{color:var(--amber)}.red{color:var(--red)}
+
+/* 화면 가득 사진 위에 글: 첫 화면과 첫 결과 */
+.full{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.full>img,.full>canvas{position:absolute;inset:0;width:100%;height:100%}
+.full>img{object-fit:cover;object-position:50% 0}
+.full .shade{position:absolute;inset:0;background:linear-gradient(#0a0e1266,#0a0e1200 18%,#0a0e1200 36%,#0a0e12d9 66%,#0a0e12 84%)}
+.full .bot{position:relative;padding:0 max(var(--pad),env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))}
+.top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) var(--pad);font-weight:700;font-size:16px}
+.top button{min-height:44px;padding:0 14px;margin-right:-6px;border-radius:12px;background:#0a0e12b3;font-weight:700;font-size:15px}
+#start h1{font-size:clamp(40px,11.4vw,58px)}
+#start .bot>p{margin:8px 0 20px}
+#start .btn+.btn{margin-top:10px}
+#error,#inapp{margin:0 0 14px!important;padding:13px 15px;border-radius:12px;background:#2b1712;color:#ffc4b5;font-size:16px;font-weight:600;line-height:1.45}
+#inapp{background:#1d252c;color:#fff;font-size:15px;font-weight:500}
+.info{padding:44px var(--pad)}
+.info h2{font-size:26px;margin-bottom:14px}
+.info+.info{padding-top:0}
+.info nav{display:flex;flex-wrap:wrap;gap:6px 24px;margin-bottom:14px}
+.info nav a{display:flex;align-items:center;min-height:48px;font-weight:700;text-decoration:underline;text-underline-offset:6px}
+.info .btn{margin-bottom:12px}
+#first h1{font-size:clamp(25px,7vw,34px)}
+#first .num{font-size:min(29vw,150px);line-height:.98;letter-spacing:-.06em;margin:4px 0 6px -.03em;color:var(--lime)}
+#fNote{font-size:16px;margin-top:4px}
+#fPrev{font-size:16px;margin-top:6px;font-weight:700}
+#first .btn{margin-top:18px}
+
+/* 찍는 화면, 기다리는 화면 */
+.cam,.busy{height:100vh;height:100svh;display:flex;flex-direction:column}
+.cam .say{padding:calc(14px + env(safe-area-inset-top)) var(--pad) 12px;text-align:center}
+.cam #camTip{font-weight:800;font-size:30px;line-height:1.25;letter-spacing:-.04em}
+.cam .stage{position:relative;flex:1;min-height:0;background:#000}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.frame{position:absolute;border:3px solid #ffffff99;border-radius:18px}
+.frame.on{border-color:var(--lime)}
+.frame span{position:absolute;left:10px;padding:3px 11px;border-radius:9px;background:#0a0e12cc;font-size:15px;font-weight:700}
+.frame span:first-child{top:10px}.frame span:last-child{bottom:10px}
+.count{position:absolute;inset:0;display:grid;place-items:center;font-size:44vw;font-size:min(44vw,44svh);font-weight:800;letter-spacing:-.05em;text-shadow:0 2px 24px #000}
+.cam .foot{padding:14px var(--pad) calc(12px + env(safe-area-inset-bottom))}
+.busy{justify-content:center;padding:var(--pad);gap:22px}
+.busy #step{font-weight:800;font-size:min(9vw,46px);line-height:1.18;letter-spacing:-.045em}
+.bar{height:8px;border-radius:4px;background:#2a3137;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--lime)}
+
+/* 자세히 */
+.hd{padding:calc(10px + env(safe-area-inset-top)) var(--pad) 14px}
+.hd .under{width:auto;display:inline-flex;min-height:44px}
+.hd h1{font-size:28px}
+.pic{background:#000}
+.pic canvas{display:block;width:auto;max-width:100%;max-height:58vh;max-height:58svh;margin:0 auto}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:12px 10px 0}
+.tab{position:relative;min-height:46px;border-radius:11px;background:#1d252c;font-weight:600;font-size:min(15.5px,3.9vw);letter-spacing:-.045em;white-space:nowrap}
+.tab.mild::after,.tab.flag::after{content:'';position:absolute;top:-4px;right:3px;width:11px;height:11px;border-radius:50%;background:var(--amber);border:2px solid var(--bg)}
+.tab.flag::after{background:var(--red);border-radius:2px}
+.tab[aria-pressed=true]{background:var(--lime);color:var(--ink);font-weight:800}
+.nudge{display:grid;grid-template-columns:1fr 1.2fr 1fr;padding:4px 10px 0}
+.nudge button{min-height:48px;font-size:15.5px;font-weight:600;white-space:nowrap}
+.view>.small{padding:0 var(--pad) 6px;text-align:center}
+.words{padding:14px var(--pad) calc(28px + env(safe-area-inset-bottom));display:grid;gap:12px;align-content:start}
+.card{background:var(--card);border-radius:16px;padding:17px 18px}
+.card b.t,.card h2{display:block;font-size:20px;font-weight:700;line-height:1.4;letter-spacing:-.035em}
+.card .big{font-weight:800;font-size:44px;line-height:1.1;letter-spacing:-.055em;margin:2px 0}
+.card .st{font-weight:700}
+.card p+p{margin-top:8px}
+.card .btn{margin-top:12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.pair div{position:relative;aspect-ratio:.74;border-radius:14px;overflow:hidden;background:#000}
+.pair canvas{width:100%;height:100%;display:block}
+.pair span{position:absolute;left:8px;bottom:8px;padding:3px 10px;border-radius:9px;background:#0a0e12cc;font-size:14.5px;font-weight:700}
+#copied:not(:empty){margin-top:10px;font-weight:700;text-align:center}
+.oks li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.oks li:first-child{border:0;padding-top:2px}.oks li:last-child{padding-bottom:0}
+.oks b{font-weight:700}
+.oks .st{text-align:right;font-size:16px}
+.oks .k{grid-column:1/-1}
+
+/* 펼친 폴드, 가로로 눕힌 휴대폰, 태블릿, 컴퓨터: 둘로 나눠서 */
+@media (min-width:700px),(min-width:560px) and (orientation:landscape){
+  .full{min-height:0;justify-content:center}
+  .full>img,.full>canvas{width:50%}
+  .full .shade{width:50%;right:auto;background:linear-gradient(90deg,#0a0e1200 70%,#0a0e12)}
+  .full .bot{margin-left:50%;padding-left:36px;max-width:620px}
+  .top{left:50%;padding-left:36px;max-width:none}
+  #start h1{font-size:min(6.4vw,76px)}
+  #first h1{font-size:min(3.8vw,40px)}
+  #first .num{font-size:min(16vw,26svh)}
+  .info{max-width:900px;margin:auto}
+  #result{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  .view{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column}
+  .pic{flex:1;min-height:0;display:flex}
+  .pic canvas{max-height:100%;margin:auto}
+  .tab{font-size:min(15.5px,1.9vw)}
+  .view>.small{padding-bottom:14px}
+  .words{padding-top:24px;max-width:640px}
+  .cam .stage{order:0}
+}
+@media (max-height:500px) and (orientation:landscape){
+  .view>.small,.hd .k{display:none}
+  .hd{padding-bottom:6px}.hd h1{font-size:21px}
+  .full .bot{padding-top:52px}
+  #first .num{font-size:22svh}
+  #first .btn,.full .btn{min-height:46px;margin-top:8px}
+  .cam #camTip{font-size:20px}.cam .say .small{display:none}
+  .cam .foot{display:flex;gap:10px;padding-block:8px}.cam .foot .btn{min-height:46px}
+}
+@media (prefers-reduced-motion:no-preference){.btn{transition:transform .15s}}
+</style>
+</head>
+<body>
+<main>
+  <section id="start">
+    <div class="full">
+      <img src="start.jpg" width="600" height="860" alt="">
+      <div class="shade"></div>
+      <p class="top">D's Point SWING LAB</p>
+      <div class="bot">
+        <p id="error" role="alert" hidden></p>
+        <h1>골프 스윙 분석</h1>
+        <p>가입 없음. 영상은 전송되지 않습니다.</p>
+        <p id="inapp" hidden>실행이 안 되면 메뉴(⋯)에서 다른 브라우저로 열기</p>
+        <button class="btn" id="pick" type="button">앨범에서 영상 선택</button>
+        <button class="btn q" id="shoot" type="button">15초 촬영</button>
+        <button class="under" id="demo" type="button">예시 결과 보기</button>
+        <input type="file" id="file" accept="video/*" hidden aria-label="스윙 영상 파일">
+        <input type="file" id="camFile" accept="video/*" capture="environment" hidden aria-label="휴대폰 카메라로 찍기">
+      </div>
+    </div>
+    <div class="info">
+      <h2>촬영 방법</h2>
+      <dl>
+        <div><dt>방향</dt><dd>정면 또는 후방(타깃 라인)</dd></div>
+        <div><dt>높이</dt><dd>골반 높이, 휴대폰 고정</dd></div>
+        <div><dt>범위</dt><dd>머리부터 발끝, 공 포함</dd></div>
+        <div><dt>장소</dt><dd>밝은 곳</dd></div>
+        <div><dt>길이</dt><dd>스윙 1회, 30초 이내</dd></div>
+      </dl>
+    </div>
+    <div class="info">
+      <h2>분석 기준</h2>
+      <dl>
+        <div><dt>출처</dt><dd>PGA of America 지도자 교재, TPI 레벨 1</dd></div>
+        <div><dt>항목</dt><dd>정면 7개, 후방 10개</dd></div>
+        <div><dt>비교</dt><dd>본인 어드레스 대비 움직임</dd></div>
+        <div><dt>연습</dt><dd>일반적인 확인 동작. 교재 내용이 아님</dd></div>
+        <div><dt>용도</dt><dd>참고용. 레슨이나 전문가의 판단을 대신하지 않음</dd></div>
+        <div><dt>저장</dt><dd>측정한 숫자만 이 기기에 저장. 다음 촬영과 비교할 때 사용</dd></div>
+      </dl>
+    </div>
+    <div class="info">
+      <a class="btn q" href="https://open.kakao.com/me/dmlee_pga" target="_blank" rel="noopener noreferrer">레슨 문의</a>
+      <nav aria-label="이동민 프로 채널">
+        <a href="https://www.instagram.com/dmlee_pga" target="_blank" rel="noopener noreferrer">인스타그램</a>
+        <a href="https://www.youtube.com/@dmlee_pga" target="_blank" rel="noopener noreferrer">유튜브</a>
+      </nav>
+      <p class="small">제작: 이동민 프로, PGA of America Class A. 개인이 만든 앱이며 PGA of America, TPI와 제휴하거나 인증받지 않았습니다.</p>
+    </div>
+  </section>
+
+  <section class="cam" id="cam" hidden>
+    <div class="say"><p id="camTip" role="status"></p><p class="small" id="camSub"></p></div>
+    <div class="stage"><video id="live" playsinline muted></video><div class="frame" id="frame"><span>머리</span><span>발과 공</span></div><div class="count" id="count"></div></div>
+    <div class="foot">
+      <button class="btn" id="rec" type="button">시작</button>
+      <button class="under" id="camClose" type="button">닫기</button>
+    </div>
+  </section>
+
+  <section class="busy" id="busy" hidden>
+    <p id="step" role="status">영상 여는 중</p>
+    <div class="bar"><i id="bar"></i></div>
+    <p class="k">완료될 때까지 화면을 켜 두세요.</p>
+  </section>
+
+  <section class="full" id="first" hidden>
+    <canvas id="hero" role="img" aria-label="가장 먼저 볼 장면과 측정 선"></canvas>
+    <div class="shade"></div>
+    <p class="top"><span id="fTag"></span><button id="again1" type="button">다른 영상</button></p>
+    <div class="bot">
+      <h1 id="fTitle" tabindex="-1"></h1>
+      <p class="num" id="fNum"></p>
+      <p id="fNote"></p>
+      <p id="fPrev"></p>
+      <button class="btn" id="more" type="button">자세히 보기</button>
+      <button class="under" id="second" type="button"></button>
+    </div>
+  </section>
+
+  <section id="result" hidden>
+    <div class="view">
+      <header class="hd"><button class="under" id="toFirst" type="button">첫 결과로</button><h1 id="title" tabindex="-1"></h1><p class="k" id="sub"></p></header>
+      <div class="pic"><canvas id="view" role="img" aria-label="선택한 동작의 화면과 확인 선"></canvas></div>
+      <div class="tabs" id="tabs"></div>
+      <div class="nudge" id="nudge"><button id="back" type="button">앞 장면</button><button id="slow" type="button">느리게 보기</button><button id="fwd" type="button">뒤 장면</button></div>
+      <p class="small" id="tip">장면이 다르면 앞뒤로 조정. 자동으로 다시 측정</p>
+    </div>
+    <div class="words">
+      <div class="card" id="main">
+        <p class="k" id="name"></p>
+        <p class="big" id="big"></p>
+        <p class="st" id="state"></p>
+        <p id="why"></p>
+        <p class="small" id="err"></p>
+      </div>
+      <div class="pair" id="pair"><div><canvas id="c1" role="img" aria-label="어드레스 장면"></canvas><span id="l1"></span></div><div><canvas id="c2" role="img" aria-label="비교할 장면"></canvas><span id="l2"></span></div></div>
+      <div class="card" id="tryBox"><p class="k">오늘 연습 하나</p><b class="t" id="try"></b><p class="small" id="tryY"></p></div>
+      <button class="under" id="toMain" type="button"></button>
+      <div class="card" id="cmp"><p class="k" id="cmpK"></p><b class="t" id="cmpT"></b><p class="small" id="cmpS"></p></div>
+      <div class="card">
+        <p class="k">원인 확인</p>
+        <p>이 앱은 움직임만 측정합니다. 원인은 사람마다 달라 이동민 프로가 영상을 직접 확인합니다.</p>
+        <a class="btn" data-ask href="https://open.kakao.com/me/dmlee_pga" target="_blank" rel="noopener noreferrer">영상 보내고 원인 묻기</a>
+        <a class="under" data-ask href="https://ig.me/m/dmlee_pga" target="_blank" rel="noopener noreferrer">인스타그램 DM으로 묻기</a>
+        <p id="copied" role="status"></p>
+      </div>
+      <div class="card" id="others"><ul class="oks" id="list"></ul></div>
+      <button class="btn q" id="again" type="button">다른 영상 분석</button>
+      <p class="small">참고용 측정입니다. %는 머리에서 발목까지를 100으로 본 거리입니다. 카메라 한 대로 추정한 값이라 오차가 있습니다. 클럽은 측정하지 않아 슬라이스 등 구질의 원인은 알 수 없습니다. 통증이 있으면 연습을 멈추고 전문가와 상의하세요.</p>
+    </div>
+  </section>
+</main>
+<video id="video" playsinline muted preload="auto" style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+
+<script src="swing.js"></script>
+<script>
+'use strict';
+const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
+const MAX_SEC=40, STEP=1/12, FINE=1/60, MIN_BODY=150;   // MIN_BODY: 머리~발목이 이 픽셀보다 작으면 오차가 진단 기준보다 커진다
+const NAMES={A:'어드레스',B:'백스윙',T:'톱',I:'임팩트',F:'피니시'};
+// 문구: n 숫자의 이름, r 흰 점선의 뜻, t 제목, w 측정, e 의미, c 방법, y 해당. 원인은 가능성으로만 말한다. 근거는 README의 "진단 기준"
+const TEXT={
+  bendT:{n:'톱에서 세워진 각도',r:'어드레스 각도',t:'백스윙에서 상체가 세워짐',w:'상체 숙임이 어드레스보다 줄었습니다.',e:'내려올 때 다시 숙여야 해서 타점이 흔들리기 쉽습니다.',c:'클럽을 등에 세로로 대고 숙인 뒤 백스윙',y:'거울 옆모습에서 클럽이 세워짐'},
+  bend:{n:'임팩트에서 세워진 각도',r:'어드레스 각도',t:'임팩트에서 상체가 세워짐',w:'상체 숙임이 어드레스보다 줄었습니다.',e:'손이 함께 올라가 타점이 달라지기 쉽습니다.',c:'엉덩이를 벽에 대고 숙인 채 임팩트 자세까지 회전',y:'엉덩이가 떨어지며 상체가 세워짐'},
+  level:{n:'어드레스에서 앞쪽 어깨가 낮은 정도',r:'',t:'어드레스에서 앞쪽 어깨가 낮음',w:'타깃 쪽 어깨가 뒤쪽보다 낮습니다. 보통은 뒤쪽이 조금 더 낮습니다.',e:'클럽이 바깥에서 들어오기 쉽습니다.',c:'거울을 정면으로 보고 어드레스',y:'타깃 쪽 어깨가 더 낮음'},
+  drift:{n:'백스윙에서 머리가 옆으로 간 거리',r:'어드레스 머리 자리',t:'백스윙에서 머리가 옆으로 밀림',w:'머리가 뒷발 쪽으로 이동했습니다.',e:'내려올 때 되돌아와야 해서 타점이 흔들리기 쉽습니다.',c:'거울에 세로 테이프를 붙이고 머리를 맞춘 뒤 백스윙',y:'머리 반 개 넘게 벗어남'},
+  arm:{n:'임팩트에서 앞팔이 굽은 각도',r:'',t:'임팩트에서 앞팔이 굽음',w:'앞팔이 다 펴지지 않았습니다.',e:'스윙 폭이 짧아져 공 윗부분을 맞히기 쉽습니다.',c:'임팩트 자세로 멈춰 거울 확인',y:'앞쪽 어깨에서 손까지 한 줄이 아님'},
+  stand:{n:'피니시에서 앞발까지 모자란 거리',r:'앞발',t:'피니시에서 앞발 위에 서지 못함',w:'골반이 앞발 위까지 오지 않았습니다.',e:'체중이 뒷발에 남은 경우가 많습니다.',c:'피니시에서 뒷발 살짝 들기',y:'서 있기 어려움'},
+  tall:{n:'어드레스에서 상체를 숙인 각도',r:'',t:'어드레스에서 상체가 거의 서 있음',w:'상체 숙임이 매우 적습니다. 알맞은 각도는 체형마다 다릅니다.',e:'어깨가 수평으로 돌고 팔이 몸에서 멀어지기 쉽습니다.',c:'어드레스에서 팔을 아래로 늘어뜨리기',y:'손이 허벅지에 닿음'},
+  knee:{n:'어드레스에서 무릎을 굽힌 각도',r:'',t:'어드레스에서 무릎이 거의 펴짐',w:'무릎 굽힘이 매우 적습니다.',e:'하체가 움직일 준비를 하기 어렵습니다.',c:'어드레스에서 바로 점프',y:'무릎을 먼저 굽혀야 뛸 수 있음'},
+  up:{n:'백스윙에서 머리가 올라간 높이',r:'어드레스 머리 높이',t:'백스윙에서 몸이 일어남',w:'머리가 어드레스보다 높아졌습니다.',e:'내려올 때 다시 숙여야 해서 타점이 흔들리기 쉽습니다.',c:'벽을 보고 숙여 이마를 가볍게 댄 뒤 백스윙',y:'이마가 위로 밀림'},
+  flat:{n:'톱에서 어깨 기울기',r:'',t:'톱에서 어깨가 너무 수평',w:'앞쪽 어깨가 공 쪽으로 덜 내려갔습니다.',e:'클럽이 위에서 덮이며 내려오기 쉽습니다.',c:'클럽을 양 어깨에 걸치고 백스윙',y:'앞쪽 끝이 공보다 먼 곳을 가리킴'},
+  deep:{n:'톱에서 엉덩이가 앞으로 나온 거리',r:'어드레스 엉덩이 자리',t:'백스윙에서 엉덩이가 앞으로 나옴',w:'엉덩이가 어드레스 자리보다 공 쪽으로 나왔습니다.',e:'팔이 내려올 자리가 좁아집니다.',c:'엉덩이를 벽에 대고 톱까지 백스윙',y:'엉덩이가 벽에서 떨어짐'},
+  hold:{n:'피니시에서 몸이 흔들린 거리',r:'',t:'피니시에서 균형이 흔들림',w:'치고 난 뒤 몸이 제자리에 멈추지 못했습니다.',e:'앞선 동작에서 균형이 무너졌다는 신호입니다.',c:'피니시로 3초 멈추기',y:'발을 옮기게 됨'},
+  rsa:{n:'톱에서 머리가 타깃 쪽으로 간 거리',r:'골반 가운데',t:'톱에서 상체가 타깃 쪽으로 기움',w:'머리가 골반보다 타깃 쪽으로 기울었습니다.',e:'하체로 내려오기 어렵습니다. 뒤쪽 고관절이 덜 돌 때 나타날 수 있습니다.',c:'거울을 정면으로 보고 톱에서 멈추기',y:'머리가 골반보다 타깃 쪽에 있음'},
+  sway:{n:'톱에서 골반이 옆으로 밀린 거리',r:'어드레스 골반 자리',t:'백스윙에서 골반이 옆으로 밀림',w:'골반이 뒷발 쪽으로 밀렸습니다.',e:'뒤쪽 고관절이 덜 돌 때 나타나기 쉽습니다.',c:'뒤쪽 골반 옆에 의자를 두고 톱까지 백스윙',y:'의자가 밀림'},
+  hang:{n:'',r:'앞발',t:'임팩트에서 몸이 뒤에 남음',w:'골반이 앞발 쪽으로 충분히 옮겨 가지 않았습니다.',e:'맞는 지점이 달라지기 쉽습니다.',c:'임팩트 자세로 멈춰 뒷발 뒤꿈치 들기',y:'뒤꿈치가 잘 들리지 않음'},
+  ee:{n:'임팩트에서 엉덩이가 앞으로 나온 거리',r:'어드레스 엉덩이 자리',t:'임팩트에서 엉덩이가 앞으로 나옴',w:'엉덩이가 어드레스 자리보다 공 쪽으로 나왔습니다.',e:'팔이 지나갈 자리가 좁아집니다. 골반이 뒤에서 덜 돌 때 나타나기 쉽습니다.',c:'엉덩이를 벽에 대고 임팩트 자세까지 천천히 회전',y:'엉덩이가 벽에서 떨어짐'},
+  rise:{n:'임팩트에서 머리가 올라간 높이',r:'어드레스 머리 높이',t:'임팩트에서 몸이 일어남',w:'머리가 어드레스보다 높아졌습니다.',e:'공까지의 거리가 달라져 타점이 흔들리기 쉽습니다.',c:'벽을 보고 숙여 이마를 가볍게 댄 뒤 임팩트 자세까지 회전',y:'이마가 위로 밀림'}
+};
+const SKIP={
+  slant:{t:'카메라 각도가 비스듬함',w:'비스듬한 영상은 결과가 틀릴 수 있어 분석하지 않았습니다. 정면 또는 후방(타깃 라인)에서 다시 촬영하세요.',v:'비스듬한 각도'},
+  small:{t:'몸이 너무 작게 찍힘',w:'값이 크게 흔들려 분석하지 않았습니다. 머리부터 발끝까지 화면에 꽉 차게 다시 촬영하세요.',v:'너무 먼 거리'}
+};
+const $=id=>document.getElementById(id), video=$('video'), wait=ms=>new Promise(r=>setTimeout(r,ms));
+const work=document.createElement('canvas'), wctx=work.getContext('2d',{willReadFrequently:false});
+let pose=null, got=null, run=0, R=null;
+
+function show(id){ ['start','cam','busy','first','result'].forEach(x=>{$(x).hidden=x!==id;}); scrollTo(0,0); }
+function progress(text,v){ $('step').textContent=text; $('bar').style.width=Math.round(v*100)+'%'; }
+function fail(msg){ $('error').textContent=msg; $('error').hidden=false; show('start'); }
+class Stop extends Error{}
+
+/* ───── 관절 인식 ───── */
+// 다른 앱에 가 있는 동안에는 휴대폰이 영상을 멈춘다. 그동안은 실패로 세지 않는다
+function timeout(p,ms){ return Promise.race([p,new Promise((_,j)=>{ const over=()=>document.hidden?setTimeout(over,ms):j(new Error('timeout')); setTimeout(over,ms); })]); }
+async function loadPose(){
+  if(pose) return;
+  if(!window.Pose) await timeout(new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=CDN+'pose.js'; s.crossOrigin='anonymous'; s.onload=ok; s.onerror=()=>{s.remove();no(new Error('load'));}; document.head.append(s); }),20000);
+  const p=new window.Pose({locateFile:f=>CDN+f});
+  p.setOptions({modelComplexity:1,smoothLandmarks:false,enableSegmentation:true,smoothSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5});
+  p.onResults(r=>{got=r;});
+  await timeout(p.initialize(),60000);
+  pose=p;
+}
+const HAND_EARLY=.01;   // 손이 가장 낮은 때는 공이 맞는 때보다 이만큼 빠르다(영상 15개를 눈으로 잰 가운데 값)
+// 옮긴 자리의 화면이 실제로 그려질 때까지 기다린다. seeked만 믿으면 바로 앞 장면이 찍힌다
+let shown=-1, frameSignal=false, lateCount=0;
+async function seek(t){
+  t=Math.min(Math.max(t,.001),video.duration-.001);
+  if(Math.abs(video.currentTime-t)<1e-4&&shown>=0) return;
+  const seeked=new Promise(r=>video.addEventListener('seeked',r,{once:true})), rvfc=!!video.requestVideoFrameCallback&&(frameSignal||lateCount<5);   // 멈춘 영상에서 이 신호를 안 주는 브라우저면 기다리지 않는다
+  let handle=0, drawn=false;
+  const painted=rvfc&&new Promise(r=>{ const on=(_,m)=>{ if(Math.abs(m.mediaTime-t)<.07){ frameSignal=drawn=true; r(); } else handle=video.requestVideoFrameCallback(on); }; handle=video.requestVideoFrameCallback(on); });
+  video.currentTime=t; await timeout(seeked,8000);
+  await (rvfc?Promise.race([painted,wait(frameSignal?800:300)]):wait(60));
+  if(rvfc&&!drawn) lateCount++;
+  if(rvfc) video.cancelVideoFrameCallback(handle);
+  shown=t;
+}
+// 한 장면을 재고 {t,p,edge}를 돌려준다. 좌표는 늘 영상 전체 기준, box는 확대해서 볼 영역(원본 픽셀)
+async function read(t,{edge=false,keep=false,box=null,flip=false}={}){
+  await seek(t);
+  const V=video.videoHeight, q=box||{x:0,y:0,w:video.videoWidth,h:V}, H=Math.min(960,box?960:V), W=Math.round(H*q.w/q.h);
+  if(work.width!==W||work.height!==H){ work.width=W; work.height=H; }
+  wctx.setTransform(flip?-1:1,0,0,1,flip?W:0,0); wctx.drawImage(video,q.x,q.y,q.w,q.h,0,0,W,H); wctx.setTransform(1,0,0,1,0,0);
+  got=null; await timeout(pose.send({image:work}),20000);
+  const near=got&&got.poseLandmarks&&got.poseLandmarks.map(l=>({x:l.x*W/H,y:l.y,v:l.visibility==null?1:l.visibility}));
+  const X=v=>(q.x+v*q.h)/V, Y=v=>(q.y+v*q.h)/V, s={t,p:near?near.map(l=>({x:X(l.x),y:Y(l.y),v:l.v})):null};
+  const e=edge&&near&&got.segmentationMask?hipEdge(got.segmentationMask,near,W,H):null;
+  if(e) s.edge={l:X(e.l),r:X(e.r)};
+  if(flip&&near){ const m=x=>(q.x+W/H*q.h-(x*V-q.x))/V; s.p=s.p.map((_,i)=>{ const o=s.p[SWAP[i]]; return {...o,x:m(o.x)}; }); if(e) s.edge={l:m(s.edge.r),r:m(s.edge.l)}; }   // 뒤집어 읽은 좌표를 제자리로
+  if(keep){ const o=box?box.show:q, h=Math.min(960,Math.round(o.h)), i=s.img=document.createElement('canvas'); i.height=h; i.width=Math.round(h*o.w/o.h);
+    i.getContext('2d').drawImage(video,o.x,o.y,o.w,o.h,0,0,i.width,h); s.box={x:o.x/V,y:o.y/V,h:o.h/V}; }
+  return s;
+}
+// 스윙하는 동안 몸이 지나간 자리만 잘라서 크게 본다. show는 보여줄 자리: 공과 클럽도 보이게 어드레스 손 양쪽으로 더 넓다
+function bodyBox(samples,sw){
+  const V=video.videoHeight, U=video.videoWidth, on=samples.filter(s=>Swing.usable(s)&&s.t>sw.highFrom-1.5&&s.t<sw.finishFrom+.6);
+  const L=Swing.median(on.map(s=>Swing.body(s.p).len)), xs=on.flatMap(s=>s.p.map(q=>q.x)), ys=on.flatMap(s=>s.p.map(q=>q.y));
+  const x=Math.max(0,(Math.min(...xs)-.3*L)*V), y=Math.max(0,(Math.min(...ys)-.25*L)*V);
+  const r=Math.min(U,(Math.max(...xs)+.3*L)*V), b=Math.min(V,(Math.max(...ys)+.12*L)*V);
+  const start=on.filter(s=>s.t<sw.highFrom), hand=Swing.median((start.length?start:on).map(s=>Swing.body(s.p).wr.x));
+  const sx=Math.max(0,Math.min(x,(hand-.8*L)*V)), sr=Math.min(U,Math.max(r,(hand+.8*L)*V)), sb=Math.min(V,b+.1*L*V);
+  return {x,y,w:r-x,h:b-y,px:L*V,show:{x:sx,y,w:sr-sx,h:sb-y}};
+}
+// 골반 바로 아래 높이에서 몸 윤곽의 양 끝
+const mc=document.createElement('canvas');
+function hipEdge(mask,p,W,H){
+  const b=Swing.body(p), y0=Math.round(b.hip.y*H), n=Math.max(4,Math.round(b.torso*H*.18));
+  mc.width=W; mc.height=n; const c=mc.getContext('2d',{willReadFrequently:true});
+  c.clearRect(0,0,W,n); c.drawImage(mask,0,y0/H*mask.height,mask.width,n/H*mask.height,0,0,W,n);
+  const d=c.getImageData(0,0,W,n).data, x0=Math.round(b.hip.x*H), L=[], Rr=[];
+  const on=(x,y)=>Math.max(d[(y*W+x)*4+3]<255?d[(y*W+x)*4+3]:0,d[(y*W+x)*4])>127;
+  for(let y=0;y<n;y++){ let l=x0,r=x0; if(x0<0||x0>=W||!on(x0,y)) continue; while(l>0&&on(l-1,y)) l--; while(r<W-1&&on(r+1,y)) r++; L.push(l/H); Rr.push(r/H); }
+  return L.length>=n/2?{l:Swing.median(L),r:Swing.median(Rr)}:null;
+}
+
+/* ───── 영상 하나 분석 ───── */
+async function analyze(file){
+  stopSlow(); video.playbackRate=1;
+  const id=++run, alive=()=>{ if(id!==run) throw new Stop(); };
+  $('error').hidden=true; show('busy'); progress('영상 여는 중',.02);
+  const awake=navigator.wakeLock?navigator.wakeLock.request('screen').catch(()=>null):null;   // 분석하는 동안 화면이 꺼지지 않게
+  try{
+    if(video.src) URL.revokeObjectURL(video.src);
+    const opened=new Promise((ok,no)=>{ video.onloadeddata=ok; video.onerror=()=>no(new Stop('이 브라우저에서 열 수 없는 영상입니다. 다른 브라우저로 열거나 MP4로 변환하세요.')); });
+    shown=-1; video.src=URL.createObjectURL(file); video.load();
+    await timeout(opened,20000).catch(e=>{ throw e instanceof Stop?e:new Stop('영상을 열지 못했습니다. 다른 영상을 선택하세요.'); });
+    if(!isFinite(video.duration)){ const d=new Promise(r=>{video.ondurationchange=()=>isFinite(video.duration)&&r();}); video.currentTime=1e7; await timeout(d,8000); }
+    if(video.duration>MAX_SEC) throw new Stop('영상이 '+Math.round(video.duration)+'초입니다. 스윙 1회, 30초 이내로 잘라 선택하세요.');
+    progress('분석 준비 중 (첫 실행은 오래 걸림)',.05);
+    await loadPose().catch(()=>{ throw new Stop('분석 파일을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.'); });
+    await guided; alive();
+    await video.play().then(()=>video.pause(),()=>{});   // 아이폰은 한 번 재생해야 화면을 꺼내 준다
+    await pose.reset();                            // 인식기가 앞 영상·앞 장면의 자리를 기억하면 값이 흔들린다
+    const D=video.duration, all=[], peek=[];
+    progress('영상 확인 중',.08);
+    for(const f of [.1,.3,.5,.7,.9]){ peek.push(await read(D*f)); alive(); }   // 끝까지 재기 전에 못 쓰는 영상을 먼저 가려낸다
+    const seen5=peek.filter(Swing.usable);
+    if(!seen5.length) throw new Stop('몸이 보이지 않습니다. 머리부터 발끝까지 나온 밝은 영상을 선택하세요.');
+    if(Math.max(...seen5.map(s=>Swing.body(s.p).len))*video.videoHeight<MIN_BODY*.9) throw new Stop('몸이 너무 작게 찍혔습니다. 머리부터 발끝까지 화면에 꽉 차게 촬영하세요.');
+    await pose.reset();
+    for(let t=0;t<D;t+=STEP){ all.push(await read(t)); alive(); progress('스윙 찾는 중',.1+.55*t/D); }
+    const sw=Swing.findSwing(all);
+    if(!sw) throw new Stop(all.filter(Swing.usable).length<all.length*.4?'몸이 잘 보이지 않습니다. 머리부터 발끝까지 나온 밝은 영상을 선택하세요.':'풀스윙을 찾지 못했습니다. 어드레스부터 피니시까지 나온 영상을 선택하세요.');
+    const box=bodyBox(all,sw);
+    // 톱~임팩트 뒤까지만 촘촘히 다시 잰다
+    const from=sw.top-.15, to=Math.min(D,Math.min(sw.finishFrom,sw.impact+.2)), step=Math.max(FINE,(to-from)/70), fine=[];
+    await pose.reset();
+    for(let t=from;t<to;t+=step){ fine.push(await read(t,{box})); alive(); progress('다섯 동작 찾는 중',.65+.2*(t-from)/(to-from)); }
+    const merged=[...all.filter(s=>s.t<from||s.t>to),...fine].sort((a,b)=>a.t-b.t);
+    const pos=Swing.findPositions(merged,sw), key={};
+    if(pos.A==null) throw new Stop('어드레스 장면이 없습니다. 공 앞에 선 자세부터 촬영한 영상을 선택하세요.');
+    const hit=await contact(pos,merged,box); alive();
+    const gap=hit==null?1:hit-pos.I, seen=gap>-.02&&gap<.04;   // 손과 크게 어긋나면 공을 잘못 짚은 것이다
+    pos.I=seen?hit:pos.I+HAND_EARLY;
+    let n=0; for(const k of 'ABTIF'){ key[k]=await readKey(pos[k],k,pos,box); alive(); progress('자세 측정 중',.86+.13*(++n/5)); }
+    if(!Swing.plausible(key)) throw new Stop('손이 가려지거나 어두워 스윙을 정확히 찾지 못했습니다. 더 밝은 영상을 선택하세요.');
+    R={id,pos,key,box,ball:seen,samples:merged,view:box.px<MIN_BODY?'small':Swing.findView(key.A.p)};
+    judge(true);
+  }catch(e){
+    if(id!==run) return;
+    if(!(e instanceof Stop)) console.error(e);
+    fail(e instanceof Stop&&e.message?e.message:'분석이 중단되었습니다. 다시 시도하거나 더 짧은 영상을 선택하세요.');
+  }finally{ if(awake) awake.then(l=>l&&l.release()); }
+}
+// 임팩트는 공이 그 자리에 있는 마지막 장면. 공이 안 보이면 손으로 짐작한 시각을 쓴다
+async function contact(pos,samples,box){
+  const V=video.videoHeight, a=samples.filter(Swing.usable).reduce((m,s)=>Math.abs(s.t-pos.A)<Math.abs(m.t-pos.A)?s:m), foot=Swing.body(a.p).ank.y*V, L=box.px, o=box.show, z=Math.min(1,500/L);
+  const y=foot-.2*L, h=Math.min(V-y,.55*L), W=Math.round(o.w*z), H=Math.round(h*z), cv=document.createElement('canvas'), c=cv.getContext('2d',{willReadFrequently:true}); cv.width=W; cv.height=H;
+  const grab=async t=>{ await seek(t); c.drawImage(video,o.x,y,o.w,h,0,0,W,H); const d=c.getImageData(0,0,W,H).data, r=new Uint8Array(W*H); for(let i=0;i<r.length;i++) r[i]=d[i*4]; return r; };   // 빨강: 잔디는 어둡고 흰 공·노란 공은 밝다
+  const P=await grab(pos.T-.2), T=await grab(pos.T), F=await grab(pos.I+.3), balls=Swing.findBalls(P,T,F,await grab(pos.F),W,H,.025*L*z), frames=[];
+  if(balls.length) for(let t=pos.I-.06;t<pos.I+.16;t+=1/60) frames.push({t,a:await grab(t)});
+  return Swing.leaveTime(balls,T,F,frames);
+}
+// 톱과 임팩트는 앞뒤 장면까지, 어드레스는 바로 앞 장면까지 세 장을 재서 가운데 값을 쓴다
+const SWAP=[0,4,5,6,1,2,3,8,7,10,9,...Array.from({length:22},(_,i)=>i%2?i+10:i+12)];   // 왼쪽 관절과 오른쪽 관절의 번호를 맞바꾼 표
+// 인식기는 좌우를 조금 다르게 읽는다(같은 스윙을 뒤집으면 상체 각도가 4° 달라지기도 했다). 원본과 뒤집은 화면의 평균을 쓰면 왼손 골퍼도 똑같이 재진다
+async function readKey(t,k,pos,box){
+  const a=await readSide(t,k,pos,box,false); if(!a.p) return a;
+  const b=await readSide(t,k,pos,box,true); if(!b||!b.p) return a;
+  const m=(x,y)=>(x+y)/2;
+  return {...a,p:a.p.map((q,i)=>({x:m(q.x,b.p[i].x),y:m(q.y,b.p[i].y),v:q.v})),edge:a.edge&&b.edge?{l:m(a.edge.l,b.edge.l),r:m(a.edge.r,b.edge.r)}:a.edge};
+}
+async function readSide(t,k,pos,box,flip){
+  await pose.reset();
+  let s=await read(t,{edge:true,keep:!flip,box,flip});
+  for(const d of [.1,.2]) if(!s.p&&(await read(t-d,{box,flip})).p) s=await read(t,{edge:true,keep:!flip,box,flip});   // 흐린 장면은 앞 장면에서 몸을 찾은 뒤 다시 잰다
+  if(!s.p&&flip) return null;
+  if(!s.p&&k!=='B'&&k!=='F') throw new Stop(NAMES[k]+' 장면에서 몸이 잘 보이지 않습니다. 더 밝은 영상을 선택하세요.');
+  if(k==='B'||k==='F') return s;
+  const g=(pos.I-pos.T)*.05, near=[s];
+  for(const d of k==='A'?[-.08,-.15]:[-g,g]){ const q=await read(t+d,{edge:true,box,flip}); if(q.p) near.push(q); }
+  const p=s.p.map((q,i)=>({x:Swing.median(near.map(n=>n.p[i].x)),y:Swing.median(near.map(n=>n.p[i].y)),v:q.v})), e=near.map(n=>n.edge).filter(Boolean);
+  return {...s,p,edge:e.length?{l:Swing.median(e.map(x=>x.l)),r:Swing.median(e.map(x=>x.r))}:null};
+}
+
+/* ───── 결과 ───── */
+const BLUE='#0a0e12', LIME='#d9ff43', AMBER='#ffb84a', RED='#ff7a5c';
+const memo={get(){ try{ return JSON.parse(localStorage.getItem('swinglab'))||{}; }catch(e){ return {}; } }, set(v){ try{ localStorage.setItem('swinglab',JSON.stringify(v)); }catch(e){} }};   // 저장이 막힌 브라우저에서는 비교만 안 된다
+function judge(jump){
+  R.checks=SKIP[R.view]?[]:Swing.diagnose(R.view,R.key,R.samples);
+  const far=c=>(c.v-c.soft)/(c.need-c.soft);
+  // 볼 곳은 두 곳까지만 짚는다. 큰 문제가 먼저(스윙 순서), 모자라면 '조금' 중에서 가장 많이 벗어난 것
+  const bad=R.checks.filter(c=>c.found);
+  R.marks=[...bad,...R.checks.filter(c=>c.some).sort((a,b)=>far(b)-far(a)).slice(0,Math.max(0,2-bad.length))];
+  if(!jump) return draw();
+  R.tab=R.marks.length?R.marks[0].at:'A';
+  if(!R.demo&&!SKIP[R.view]){       // 지난번 숫자를 꺼낸 다음 이번 숫자를 남긴다. 영상과 사진은 남기지 않는다
+    const all=memo.get(); R.prev=all[R.view];
+    memo.set({...all,[R.view]:{day:new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric'}),main:R.marks[0]&&R.marks[0].id,v:Object.fromEntries(R.checks.filter(c=>c.v!=null).map(c=>[c.id,Math.round(c.v*10)/10]))}});
+  }
+  openFirst();
+}
+/* 장면 하나를 그린다. view = 보여줄 자리{x,y,h}(없으면 전체), items = 선을 그을 항목 */
+function paint(cv,k,{items=[],view=null,bones=false,ref=null,col=null}={}){
+  const s=R.key[k], v=view||s.box, H=cv.height, W=cv.width, c=cv.getContext('2d'), X=x=>(x-v.x)/v.h*H, Y=y=>(y-v.y)/v.h*H, p=s.p, z=s.box.h/v.h*H;
+  c.fillStyle=BLUE; c.fillRect(0,0,W,H); c.drawImage(s.img,X(s.box.x),Y(s.box.y),s.img.width/s.img.height*z,z);
+  if(!p) return;
+  const b=Swing.body(p), u=b.torso/v.h*H/26, d=[u*1.6,u*1.7]; c.lineCap='round';      // 선 굵기는 몸 크기에 맞춘다
+  const line=(x1,y1,x2,y2,color,w,dash=[])=>{ c.setLineDash(dash); c.beginPath(); c.moveTo(X(x1),Y(y1)); c.lineTo(X(x2),Y(y2)); if(w>u*.4){ c.strokeStyle='rgba(10,14,18,.65)'; c.lineWidth=w+u*.45; c.stroke(); } c.strokeStyle=color; c.lineWidth=w; c.stroke(); c.setLineDash([]); };
+  if(bones){
+    const pairs=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+    for(const [i,j] of pairs) if(p[i].v>.3&&p[j].v>.3) line(p[i].x,p[i].y,p[j].x,p[j].y,'rgba(217,255,67,.6)',u*.38);
+    for(const i of new Set(pairs.flat())) if(p[i].v>.3){ c.beginPath(); c.arc(X(p[i].x),Y(p[i].y),u*.6,0,7); c.fillStyle='#fff'; c.fill(); }
+  }
+  for(const m of items) if(m.v!=null){             // 기준선은 늘 흰색 점선, 벗어난 만큼만 색을 넣는다
+    const off=m.found||m.some?col||(m.found?RED:AMBER):'';
+    if((m.id==='bend'||m.id==='bendT')&&off){       // 어드레스 때 숙인 선을 지금 골반 위에 옮겨 놓고 비교한다
+      const a=Swing.body(R.key.A.p), g=b.torso/a.torso*1.15; line(b.hip.x,b.hip.y,b.hip.x+(a.sh.x-a.hip.x)*g,b.hip.y+(a.sh.y-a.hip.y)*g,'#fff',u*.7,d); }
+    if(m.pts){ const e=m.id==='bend'||m.id==='bendT'?1.15:1; m.pts.slice(1).forEach((q,i)=>{ const o=m.pts[i], back=e>1; line(back?q.x+(o.x-q.x)*e:o.x,back?q.y+(o.y-q.y)*e:o.y,q.x,q.y,off||'#fff',u*.8); }); }
+    else if(m.level!=null){ line(b.head.x-b.torso*.7,m.level,b.head.x+b.torso*.7,m.level,'#fff',u*.55,d); if(off) line(b.head.x,m.level,b.head.x,m.now,off,u); }
+    else { const y=m.high?b.head.y:b.hip.y+b.torso*.1; line(m.line,m.high?y-b.torso*.3:y-b.torso*.7,m.line,m.high?b.hip.y:y+b.torso*.7,'#fff',u*.55,d); if(off) line(m.line,y,m.now,y,off,u); }
+  }
+  if(ref){                                          // 비교 그림의 왼쪽: 어드레스에서 기준이 된 선
+    if(ref.pts) line(b.hip.x+(b.sh.x-b.hip.x)*1.15,b.hip.y+(b.sh.y-b.hip.y)*1.15,b.hip.x,b.hip.y,LIME,u*.8);
+    else if(ref.level!=null) line(b.head.x-b.torso*.7,b.head.y,b.head.x+b.torso*.7,b.head.y,'#fff',u*.55,d);
+    else { const e=s.edge, x=ref.high||!e?b.head.x:Math.abs(e.l-ref.line)<Math.abs(e.r-ref.line)?e.l:e.r, y=ref.high?b.head.y:b.hip.y; line(x,y-b.torso*(ref.high?.3:.7),x,ref.high?b.hip.y:y+b.torso*.7,'#fff',u*.55,d); }
+  }
+}
+const fit=cv=>{ const r=cv.getBoundingClientRect(), z=Math.min(2,window.devicePixelRatio||1); cv.width=Math.max(2,Math.round(r.width*z)); cv.height=Math.max(2,Math.round(r.height*z)); return r.width/r.height; };
+const facing=b=>b.wr.x>=b.hip.x?1:-1;
+const err=c=>Swing.ERR[c.id]?'±'+Swing.ERR[c.id]+(unit(c)==='°'?'°':'%'):'';
+const unit=c=>(amount(c).match(/[°%]/)||[''])[0];
+const label=c=>NAMES[c.at]+', '+c.name;
+const count=()=>R.checks.filter(c=>c.v!=null&&!c.found&&!c.some).length;
+
+// 첫 결과: 가장 먼저 볼 것 하나와 숫자 하나
+function openFirst(){
+  const skip=SKIP[R.view], m=R.marks[0], next=R.marks[1], w=m&&TEXT[m.id], n=m&&(amount(m).match(/^\d+[°%]/)||[''])[0];
+  show('first'); stopSlow();
+  $('fTag').textContent=R.demo?'예시 영상':'';
+  $('fTitle').textContent=skip?skip.t:m?(n?w.n:w.t):'기준에서 벗어난 곳 없음';
+  $('fNum').textContent=skip?'':m?n:count()+'개'; $('fNum').hidden=!$('fNum').textContent;
+  $('fNote').textContent=skip?skip.w:m?[state(m),w.r&&'흰 점선은 '+w.r].filter(Boolean).join('. '):'측정한 '+count()+'개 항목이 모두 기준 안';
+  const old=R.prev&&R.prev.main&&R.checks.find(c=>c.id===R.prev.main&&c.v!=null), line=old&&versus(old);
+  $('fPrev').hidden=!line; $('fPrev').textContent=line?'지난 촬영과 비교: '+(old===m?'':label(old)+' ')+line.t+'. '+line.s:'';
+  $('more').textContent=skip?'다시 선택':'자세히 보기'; $('second').hidden=!!skip||!next;
+  if(next) $('second').textContent='두 번째로 볼 곳: '+label(next);
+  drawHero(); $('fTitle').focus({preventScroll:true});
+}
+function drawHero(){
+  const cv=$('hero'), aspect=fit(cv), k=R.tab, s=R.key[k], m=R.marks[0], half=innerWidth>=700||innerWidth>innerHeight&&innerWidth>=560, iw=s.box.h*s.img.width/s.img.height;
+  if(!s.p) return paint(cv,k,{view:{x:s.box.x+(iw-s.box.h*aspect)/2,y:s.box.y,h:s.box.h}});
+  const b=Swing.body(s.p), L=Swing.body(R.key.A.p).len, h=Math.min(L/(half?.72:.6),iw/aspect), w=h*aspect;
+  const x=Math.min(Math.max(b.hip.x+facing(b)*.1*L-w/2,s.box.x),s.box.x+iw-w), y=Math.max(b.head.y-.17*h,s.box.y);
+  paint(cv,k,{view:{x,y,h},items:m?[m]:[],col:LIME});
+}
+// 지난번과 비교. 측정 오차보다 작은 차이는 달라졌다고 말하지 않는다
+function versus(c){
+  const was=R.prev&&R.prev.v[c.id]; if(was==null||c.v==null) return null;
+  const d=c.v-was, e=Swing.ERR[c.id]||2;
+  return {t:(amount({...c,v:was})||'확인')+' → '+(amount(c)||'확인'),s:Math.abs(d)<e?'측정 오차 안이라 달라졌다고 보기 어려움':d<0?'기준에 가까워짐':'기준에서 멀어짐'};
+}
+// 고른 동작에서 볼 것만 보여 준다
+function draw(){
+  stopSlow();
+  $('tabs').replaceChildren(...Object.keys(NAMES).map(k=>{ const b=document.createElement('button'), bad=R.checks.some(c=>c.at===k&&c.found), mild=!bad&&R.marks.some(c=>c.at===k); b.type='button'; b.className=bad?'tab flag':mild?'tab mild':'tab'; b.dataset.k=k; b.textContent=NAMES[k]; if(bad||mild) b.setAttribute('aria-label',NAMES[k]+(bad?' 확인 필요':' 조금 벗어남')); b.setAttribute('aria-pressed',k===R.tab); b.onclick=()=>{R.tab=k;draw();}; return b; }));
+  const here=R.checks.filter(c=>c.at===R.tab), hit=here.find(c=>c.found)||R.marks.find(c=>c.at===R.tab)||here.find(c=>c.some), blind=here.filter(c=>c.v==null), doubt=here.some(c=>c.doubt), w=hit&&TEXT[hit.id], first=R.marks[0];
+  $('title').textContent=hit?hit.name:NAMES[R.tab]+(blind.length===here.length?' 확인 못 함':' 기준 안');
+  $('sub').textContent=(R.demo?'예시 영상, ':'')+NAMES[R.tab]+', '+(R.view==='face'?'정면':'후방');
+  $('nudge').hidden=$('tip').hidden=!!R.demo;
+  // 측정값
+  $('name').textContent=hit?w.n||w.t:''; $('name').hidden=!hit;
+  const big=hit?amount(hit):''; $('big').textContent=big; $('big').hidden=!big;
+  $('state').textContent=hit?state(hit):''; $('state').className='st '+(hit?tint(hit):''); $('state').hidden=!hit;
+  $('why').textContent=hit?w.w+' '+w.e:doubt?'화면이 어둡거나 흐려 자세를 정확히 읽지 못했습니다. 밝은 곳에서 다시 촬영하세요.':blind.length?(R.tab==='F'?'피니시로 멈춘 장면까지 촬영하세요.':R.view==='face'?'정면에서 머리부터 발끝까지 나오게 촬영하세요.':'후방에서 두 발이 겹쳐 보이게 촬영하세요.')
+    :R.marks.length?'점이 찍힌 동작을 확인하세요.':(R.view==='face'?'정면 항목이 모두 기준 안입니다. 후방 영상도 분석할 수 있습니다.':'후방 항목이 모두 기준 안입니다. 정면 영상도 분석할 수 있습니다.');
+  const e=hit&&err(hit); $('err').hidden=!e; $('err').textContent=e?'측정 오차 '+e+(hit.some&&hit.v<Swing.ERR[hit.id]&&!/tall|knee|flat|arm/.test(hit.id)?'. 오차 안의 값이라 한 번 더 촬영해 확인':''):'';
+  // 어드레스와 나란히: 어드레스와 비교해서 잰 항목만
+  const both=hit&&w.r&&/^어드레스/.test(w.r)&&R.key.A.p&&R.key[R.tab].p&&!doubt; $('pair').hidden=!both;
+  if(both){
+    const a=Swing.body(R.key.A.p), n=Swing.body(R.key[R.tab].p), h=a.torso*2.35, lean=/^bend/.test(hit.id)&&Math.round(Math.abs(Math.atan2(a.sh.x-a.hip.x,a.hip.y-a.sh.y))*180/Math.PI);
+    [['c1','A',a,{ref:hit}],['c2',R.tab,n,{items:[hit],col:LIME}]].forEach(([id,k,b,o])=>{ const cv=$(id), asp=fit(cv); paint(cv,k,{...o,view:{x:(b.sh.x+b.hip.x)/2+facing(a)*.22*a.torso-h*asp/2,y:Math.min(b.head.y,b.sh.y-.3*a.torso)-.5*a.torso,h}}); });
+    $('l1').textContent='어드레스'+(lean===false?'':' '+lean+'°'); $('l2').textContent=NAMES[R.tab]+(lean===false?'':' '+(lean-Math.round(hit.v))+'°');
+  }
+  // 연습은 가장 먼저 볼 곳 하나만 준다
+  const main=!!hit&&hit===first; $('tryBox').hidden=!main; $('try').textContent=main?w.c:''; $('tryY').textContent=main?'이런 경우 해당: '+w.y:'';
+  $('toMain').hidden=!first||main; $('toMain').textContent=first?'연습은 '+label(first)+'부터':'';
+  const watch=hit||here.find(c=>R.prev&&c.id===R.prev.main), vs=watch&&versus(watch); $('cmp').hidden=!watch||R.demo&&!main;
+  if(watch){ $('cmpK').textContent=vs?'지난 촬영('+R.prev.day+')과 비교':'다음 촬영과 비교'; $('cmpT').textContent=vs?vs.t:'같은 자리에서 다시 촬영하면 '+(amount(watch).match(/^\d+[°%]/)?amount(watch).match(/^\d+[°%]/)[0]+'가':'이 동작이')+' 달라졌는지 표시'; $('cmpS').textContent=vs?vs.s:''; }
+  const rest=here.filter(c=>c!==hit); $('others').hidden=!rest.length;
+  $('list').replaceChildren(...rest.map(c=>{ const li=document.createElement('li'), n=document.createElement('b'), st=document.createElement('span'); n.textContent=c.name; st.className='st '+tint(c); st.textContent=state(c); li.append(n,st); if(amount(c)){ const v=document.createElement('span'); v.className='k'; v.textContent=amount(c)+(err(c)?' (오차 '+err(c)+')':''); li.append(v); } return li; }));
+  const s=R.key[R.tab], cv=$('view'); cv.width=s.img.width; cv.height=s.img.height;
+  paint(cv,R.tab,{items:doubt?[]:hit?here.filter(c=>c.found||c.some):here,bones:!doubt});
+  // 잰 값 꼬리표: 손 반대쪽 빈자리에 붙여서 얼굴과 손을 가리지 않는다
+  const num=(big.match(/^\d+[°%]/)||[])[0]; if(!num||!s.p||doubt) return;
+  const c=cv.getContext('2d'), W=cv.width, H=cv.height, u=H/100, X=v=>(v-s.box.x)/s.box.h*H, Y=v=>(v-s.box.y)/s.box.h*H, b=Swing.body(s.p), side=-facing(b), at=hit.pts?Swing.mid(hit.pts[0],hit.pts[hit.pts.length-1]):hit.level!=null?{x:b.head.x+side*b.torso*.7,y:hit.now}:{x:hit.now,y:hit.high?b.head.y:b.hip.y+b.torso*.1};
+  c.font='800 '+u*5.6+'px "Pretendard Variable",Pretendard,sans-serif'; const tw=c.measureText(num).width+u*3.4, h=u*7.6, col=hit.found?RED:AMBER;
+  const tx=Math.min(Math.max(X(b.hip.x+side*b.torso*1.1),tw*.6),W-tw*.6), ty=Y(at.y);
+  c.strokeStyle=col; c.lineWidth=u*.5; c.beginPath(); c.moveTo(tx,ty); c.lineTo(X(at.x),ty); c.stroke();
+  c.fillStyle=col; c.fillRect(tx-tw/2,ty-h/2,tw,h); c.fillStyle=BLUE; c.textAlign='center'; c.textBaseline='middle'; c.fillText(num,tx,ty+u*.3);
+}
+const tint=c=>c.v==null?'k':c.found?'red':c.some?'amber':'lime';
+const state=c=>c.v==null?'확인 못 함':c.found?'확인 필요':c.some?'조금 벗어남':'기준 안';
+// 잰 값. °는 각도, %는 어드레스 때 머리~발목 길이를 100으로 본 거리. [문제 쪽, 반대쪽]
+const WAY={level:['앞쪽이 낮음','앞쪽이 높음'],drift:['뒷발 쪽','앞발 쪽'],rsa:['타깃 쪽','뒷발 쪽'],sway:['바깥으로','안쪽으로'],stand:['모자람','앞발 위'],up:['높아짐','낮아짐'],rise:['높아짐','낮아짐'],deep:['앞으로','뒤로'],ee:['앞으로','뒤로'],hold:['흔들림','']};
+function amount(c){
+  if(c.v==null||c.id==='hang') return '';         // 행잉 백은 두 가지를 같이 봐서 숫자 하나로 말할 수 없다
+  const n=Math.round(Math.abs(c.v)), way=WAY[c.id];
+  if(way) return n?n+'% '+way[c.v>0?0:1]:'그대로';
+  if(c.id==='bend'||c.id==='bendT') return n?n+'° '+(c.v>0?'세워짐':'더 숙임'):'그대로';
+  return c.id==='arm'?n+'° 굽음':c.id==='knee'?Math.round(180-c.v)+'° 굽힘':c.id==='tall'?Math.round(90-c.v)+'° 숙임':Math.round(90-c.v)+'° 기울기';
+}
+// 느리게 보기: 어드레스부터 피니시까지. 지나는 동작의 칸에 불이 들어온다
+let slow=0;
+function stopSlow(){ if(!slow) return; cancelAnimationFrame(slow); slow=0; video.pause(); shown=-1; $('slow').textContent='느리게 보기'; }
+async function playSlow(){
+  if(slow){ draw(); return; }
+  if(R.moving) return;
+  const o=R.box.show, cv=$('view'), c=cv.getContext('2d'), end=Math.min(video.duration-.05,R.pos.F+.3);
+  $('slow').textContent='멈추기'; video.playbackRate=.25; video.currentTime=Math.max(0,R.pos.A-.3);
+  const step=()=>{ slow=requestAnimationFrame(step); const t=video.currentTime;
+    if(!video.seeking) c.drawImage(video,o.x,o.y,o.w,o.h,0,0,cv.width,cv.height);
+    const at=[...'ABTIF'].filter(k=>R.pos[k]<=t+.01).pop(); for(const b of $('tabs').children) b.setAttribute('aria-pressed',b.dataset.k===at);
+    if(t>=end||video.ended) draw(); };
+  slow=requestAnimationFrame(step);
+  await video.play().catch(()=>{ if(slow) draw(); });
+}
+async function nudge(dir){
+  if(R.moving) return; stopSlow(); R.moving=true;
+  try{ const k=R.tab, o=[...'ABTIF'], i=o.indexOf(k), t=R.pos[k]+dir/30, lo=i?R.pos[o[i-1]]:0, hi=i<4?R.pos[o[i+1]]:video.duration;
+    if(t>lo&&t<hi){ R.key[k]=await readKey(t,k,{...R.pos,[k]:t},R.box); R.pos[k]=t; judge(false); } }
+  catch(e){ $('tip').textContent='이 장면은 읽지 못했습니다.'; }
+  finally{ R.moving=false; }
+}
+function resultText(){
+  const v=R.view==='face'?'정면':R.view==='dtl'?'후방':SKIP[R.view].v;
+  return ["[D's Point SWING LAB 결과]",'촬영: '+v,'먼저 볼 곳: '+(SKIP[R.view]?SKIP[R.view].t:R.marks.length?R.marks.map(c=>NAMES[c.at]+' '+c.name).join(', 그다음 '):'모두 기준 안'),...R.checks.map(c=>'- '+NAMES[c.at]+' '+c.name+': '+state(c)+(amount(c)?' ('+amount(c)+')':''))].join('\n');
+}
+$('inapp').hidden=!/Instagram|KAKAOTALK/i.test(navigator.userAgent);
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) analyze(f); };
+/* ───── 직접 찍기: 10초 세고 15초 찍은 뒤 저절로 멈추고 분석한다 ───── */
+const CAM_WAIT=10, CAM_SEC=15;
+let cam=null, guided=Promise.resolve();
+const tone=(hz,ms)=>{ const o=cam.audio.createOscillator(); o.frequency.value=hz; o.connect(cam.audio.destination); o.start(); o.stop(cam.audio.currentTime+ms/1000); };   // 공 앞에서는 화면이 안 보여서 소리로 알린다
+function closeCam(){ if(!cam) return; const c=cam; cam=null; clearInterval(c.timer); if(c.rec&&c.rec.state!=='inactive') c.rec.stop(); c.stream.getTracks().forEach(t=>t.stop()); c.audio.close(); $('live').srcObject=null; }
+async function openCam(){
+  // 시험용 주소(http)나 일부 앱 안 화면에서는 카메라를 바로 못 쓴다. 그때는 휴대폰 기본 카메라를 연다
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){ $('camFile').click(); return; }
+  const audio=new (window.AudioContext||window.webkitAudioContext)();
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60}}});
+    cam={stream,audio}; $('live').srcObject=stream; $('error').hidden=true; $('count').textContent=''; $('rec').hidden=false;
+    $('camTip').textContent='머리부터 발끝, 공까지'; $('camSub').textContent='시작을 누르면 '+CAM_WAIT+'초 뒤 촬영'; $('frame').className='frame';
+    show('cam'); await $('live').play(); guided=guide(cam);
+  }catch(e){ if(cam) closeCam(); else audio.close(); fail('카메라를 열지 못했습니다. 카메라를 허용하거나 촬영해 둔 영상을 선택하세요.'); }
+}
+// 찍기 전까지 몸이 화면에 맞는지 0.4초마다 본다. 맞는 순간 소리도 한 번 낸다(공 앞에서는 화면이 작게 보인다)
+async function guide(c){
+  const v=$('live'), box=$('frame'); let was=false;
+  const place=()=>{ const s=v.parentElement.getBoundingClientRect(), z=Math.min(s.width/v.videoWidth,s.height/v.videoHeight)||0, w=v.videoWidth*z, h=v.videoHeight*z; box.style.cssText='left:'+((s.width-w)/2+w*.05)+'px;width:'+w*.9+'px;top:'+((s.height-h)/2+h*.05)+'px;height:'+h*.9+'px'; };
+  place();
+  try{
+    await loadPose(); await pose.reset();
+    while(cam===c&&!c.rec){
+      place(); const H=480, W=Math.round(H*v.videoWidth/v.videoHeight); if(!W){ await wait(200); continue; }
+      if(work.width!==W||work.height!==H){ work.width=W; work.height=H; }
+      wctx.drawImage(v,0,0,W,H); got=null; await timeout(pose.send({image:work}),20000);
+      if(cam!==c||c.rec) break;
+      const tip=Swing.frameTip(got&&got.poseLandmarks&&got.poseLandmarks.map(l=>({x:l.x*W/H,y:l.y,v:l.visibility==null?1:l.visibility})),W/H);
+      $('camTip').textContent=tip.text; box.className=tip.ok?'frame on':'frame'; if(tip.ok&&!was) tone(900,160); was=tip.ok;
+      await wait(400);
+    }
+  }catch(e){}                                       // 안내를 못 해도 촬영은 그대로 된다
+}
+function record(){
+  const c=cam, type=['video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)), parts=[];
+  let left=CAM_WAIT;
+  $('rec').hidden=true; $('camSub').textContent='긴 삐 소리 후 스윙'; $('count').textContent=left; tone(600,120);
+  c.timer=setInterval(()=>{
+    left--;
+    if(!c.rec&&left>0){ $('count').textContent=left; if(left<4) tone(600,120); return; }
+    if(!c.rec){
+      c.rec=new MediaRecorder(c.stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:12e6});
+      c.rec.ondataavailable=e=>{ if(e.data.size) parts.push(e.data); };
+      c.rec.onstop=()=>{ if(cam!==c) return; const file=new Blob(parts,{type:c.rec.mimeType}); closeCam(); analyze(file); };
+      c.rec.start(); left=CAM_SEC; tone(1000,500); $('camTip').textContent='촬영 중'; $('camSub').textContent=CAM_SEC+'초 후 자동 종료'; $('count').textContent=''; return;
+    }
+    if(left>0){ $('camSub').textContent=left+'초 남음'; return; }
+    clearInterval(c.timer); tone(600,500); c.rec.stop();
+  },1000);
+}
+$('shoot').onclick=openCam; $('rec').onclick=record;
+$('camClose').onclick=()=>{ closeCam(); show('start'); };
+$('camFile').onchange=$('file').onchange;
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&cam){ closeCam(); fail('화면을 벗어나 촬영이 중단되었습니다. 다시 촬영하세요.'); } });
+const restart=()=>{ run++; stopSlow(); show('start'); };
+$('again').onclick=$('again1').onclick=restart;
+const openTab=k=>{ if(k) R.tab=k; show('result'); draw(); $('title').focus({preventScroll:true}); };
+$('more').onclick=()=>SKIP[R.view]?restart():openTab(R.marks[0]&&R.marks[0].at);
+$('second').onclick=()=>openTab(R.marks[1].at);
+$('toMain').onclick=()=>openTab(R.marks[0].at);
+$('toFirst').onclick=()=>{ R.tab=R.marks.length?R.marks[0].at:'A'; openFirst(); };
+let wide=innerWidth;
+addEventListener('resize',()=>{ if(!R||wide===innerWidth) return; wide=innerWidth;   // 주소창이 접히는 것만으로는 다시 그리지 않는다
+  if(!$('first').hidden) drawHero(); else if(!$('result').hidden&&!slow&&!R.moving) draw(); });
+/* 예시 결과: 미리 재 둔 값과 사진(example.js)을 그대로 보여 준다 */
+$('demo').onclick=async()=>{
+  $('error').hidden=true;
+  try{
+    if(!window.EXAMPLE) await timeout(new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='example.js'; s.onload=ok; s.onerror=()=>{s.remove();no(new Error('load'));}; document.head.append(s); }),20000);
+    const E=window.EXAMPLE, key={};
+    for(const k of 'ABTIF'){ const i=new Image(); i.src=E.key[k].src; await i.decode(); key[k]={...E.key[k],img:i}; }
+    run++; R={...E,key,demo:true}; judge(true);
+  }catch(e){ console.error(e); fail('예시를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.'); }
+};
+$('slow').onclick=playSlow;
+$('back').onclick=()=>nudge(-1); $('fwd').onclick=()=>nudge(1);
+document.querySelectorAll('[data-ask]').forEach(a=>{ a.onclick=()=>{ if(navigator.clipboard) navigator.clipboard.writeText(resultText()).then(()=>{$('copied').textContent='결과 복사 완료. 대화창에 붙여 넣고 스윙 영상을 함께 보내세요.';},()=>{$('copied').textContent='복사 실패. 화면을 캡처해 스윙 영상과 함께 보내세요.';}); }; });
+</script>
+</body>
+</html>
