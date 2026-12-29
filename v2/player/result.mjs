@@ -1,0 +1,133 @@
+import {S,C,$,$$,ic,fill,concern,club,radios,ratio,title,sig,val,tone,toast} from './common.mjs';
+import {primary,order,coverage} from '../engine/decision.mjs';
+import {historyPanel} from '../storage/journal.mjs';
+import {drawCard,drawRatio} from '../cards/card.mjs';
+import {draw,drawCtl,seek} from './player.mjs';
+
+function band(item){
+  const {id,state,v,soft,error,disagree}=item;
+  if(state==='unread')return '<p>'+C.states.unread.line+'</p>';
+  const lo=Math.min(v-(error||0),soft),hi=Math.max(v+(error||0),soft),span=Math.max(1,hi-lo);
+  const X=n=>24+312*(n-lo)/span,color='var(--'+tone[state]+')';
+  const note=error==null?C.result.error_none:fill(C.result.error_line,{error,unit:C.items[id].unit==='%'?'%p':C.items[id].unit});
+  const reason=error==null&&state==='stable'?'기준선 안쪽이지만 측정 오차는 아직 확정되지 않았습니다.':
+    disagree?'두 번 읽은 값이 같은 쪽으로 나오지 않아 판단을 보류합니다.':
+    error==null&&state==='borderline'?C.states.borderline.error_unknown:C.states[state].line;
+  return `<figure class="band">
+    <p>측정 <b>${val(id,v)}</b> · 자체 기준 ${val(id,soft)}</p>
+    <svg viewBox="0 -16 360 66" role="img" aria-label="${note}">
+      <text x="10" y="-2" font-size="14" fill="var(--soft)">← 안정</text>
+      <path d="M10 25H350" stroke="var(--line2)" stroke-width="2"/>
+      ${error==null?'':`<rect x="${X(v-error)}" y="15" width="${X(v+error)-X(v-error)}" height="20" rx="3" fill="${color}" opacity=".35"/>`}
+      <path d="M${X(soft)} 4V46" stroke="white" stroke-width="2" stroke-dasharray="4 3"/>
+      <circle cx="${X(v)}" cy="25" r="8" fill="${color}" stroke="var(--bg)" stroke-width="2"/>
+    </svg><figcaption class="small">${note}. ${reason}</figcaption></figure>`;
+}
+function header(){
+  const {id,state,v,need}=S.first;
+  const label=state==='flag'?(v>=need?C.states.flag.strong:C.states.flag.mild):C.items[id].name;
+  const {partial,measured,total,unread}=S.coverage;
+  const subtitle=partial?`측정 제외 ${unread}개 · 다시 촬영 권장`:`${sig(state)} ${label}`;
+  const tile=partial?`<b>${measured}/${total}</b>`:state==='stable'?ic('chk'):'<b class="num">'+val(id,v)+'</b>';
+  $('#bugM').innerHTML=$('#bugD').innerHTML=`<div class="bug ${partial?'unread':state}"><div class="tile">${tile}</div><div class="what"><h1 tabindex="-1">${title()}</h1><p>${subtitle}</p></div></div>`;
+}
+const facts=entries=>'<dl class="facts">'+entries.map(([key,value])=>'<div><dt>'+key+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
+function link(){
+  const {id,state}=S.first,it=C.items[id],c=concern(),d=it.drill,r=C.result;
+  const {partial,measured,unread}=S.coverage;
+  const body=partial?`확인된 ${measured}개 항목은 기준선 안쪽이지만, ${unread}개 항목은 측정에서 제외돼 전체 판단이 어렵습니다. 전신이 잘 보이도록 같은 자리에서 다시 촬영해 주세요.`:state==='stable'?C.states.stable.body_none:state==='unread'?C.states.unread.line:
+    state==='borderline'?c.principle:it.links[c.id]||C.link_fallback+' '+it.links.all;
+  const intro=state==='flag'?[['측정',it.metric],['뜻',it.meaning]]:[['살펴볼 곳',it.plain]];
+  const drill=`<section class="drill"><h3>${state==='stable'?'유지 연습 드릴':r.drill_label} · ${d.name}</h3>
+    ${state==='flag'?'':state==='stable'?'<p class="small">현재 안정 범위입니다. 감각 유지용으로 참고하세요.</p>':'<p class="small">진단이 확정된 것은 아닙니다. 연습 방법만 참고하세요.</p>'}
+    <ol>${d.steps.map(s=>'<li>'+s+'</li>').join('')}</ol>
+    ${facts([[r.drill_good,d.feedback_good],[r.drill_bad,d.feedback_bad],['안전',d.caution]])}
+    <p class="small">${C.disclaimers.drill}</p><p class="small">${r.source_label} · ${d.source}</p></section>`;
+  $('#secLink').innerHTML=`<h2>${r.concern_prefix}</h2>
+   <div class="chips" role="radiogroup" aria-label="${C.start.concern_label}">${radios('c1',C.concerns,S.concern,'short')}</div>
+   <div class="link"><div><p class="lead">${body}</p><p class="small">${r.cause_line}</p><br>${band(S.first)}</div>
+    ${facts([...intro,['볼 수 없는 것',c.app_cannot],[r.self_check_label,it.self_check]])}</div>
+    ${state==='borderline'?`<aside class="holdbox"><strong>${C.states.borderline.action}</strong><p>${C.states.borderline.action_note}</p></aside>`:''}
+    ${state==='unread'?'':drill}`;
+}
+function tempo(){
+  const t=C.tempo,m=S.clip,d=m.tempo,prev=S.previous;
+  const html='<h2>'+t.title+'</h2>';
+  if(!d){$('#secTempo').innerHTML=html+'<p>백스윙 시작을 구분하기 어려워 템포는 제외했습니다.</p>';return}
+  const sum=Math.max(d.back+d.down,prev?prev.back+prev.down:0);
+  const bar=(v,past)=>`<div class="tb ${past?'past':''}" style="width:${(v.back+v.down)/sum*100}%"><i style="width:${v.back/(v.back+v.down)*100}%"></i><i style="flex:1"></i>${past?'':'<u id="ph"></u>'}</div>`;
+  $('#secTempo').innerHTML=html+`<div class="tempo"><p class="num">${ratio(d)}<small> : 1</small></p></div>
+    ${bar(d,false)}${prev?bar(prev,true):''}
+    <div class="tl"><b style="color:var(--sky)">${fill(t.back,{sec:d.back.toFixed(2)})}</b><b style="color:var(--lime)">${fill(t.down,{sec:d.down.toFixed(2)})}</b></div>
+    ${prev?'<p class="small">아래 띠 · '+(m.demo?'다른 예시':'지난 스윙')+' '+ratio(prev)+' : 1</p>':''}
+    <p class="small">${t.line} ${fill(t.error_line,{fps:m.fps,ms:(1/m.fps).toFixed(2)})}</p>
+    ${m.demo?'':'<p class="small">손이 움직이기 시작한 때부터 '+(m.ball?'공이 사라지기 직전':'손이 가장 낮아진 때 부근')+'까지 추정했습니다.</p>'}`;
+}
+function axes(){
+  const m=S.clip;
+  S.axes=C.axes.map(axis=>{
+    const ids=axis[m.view],list=ids.map(id=>m.items.find(c=>c.id===id));
+    const s=order.find(state=>list.some(c=>c.state===state));
+    return {...axis,list,s,...coverage(list),count:list.filter(c=>c.state===s).length};
+  });
+  $('#secAxes').innerHTML='<h2>4개 축</h2><div class="axes">'+S.axes.map(x=>
+    `<details ${x.s==='flag'?'open':''}><summary><div><h3>${x.label}</h3><p>${x.desc}</p></div>${sig(x.s,x.unread&&x.measured?`${C.states[x.s].label} ${x.count} · 제외 ${x.unread}`:undefined)}${ic('down')}</summary>
+     <div class="items">${x.list.map(c=>`<button type="button" data-item="${c.id}"><b>${C.items[c.id].name}</b>
+       ${sig(c.state,c.v==null?C.states.unread.short:val(c.id,c.v))}
+       <span class="small">${c.v==null?C.states.unread.reasons[c.reason]||C.states.unread.line:C.items[c.id].plain+' · '+(c.error==null?C.result.error_none:'±'+val(c.id,c.error))}</span></button>`).join('')}</div></details>`).join('')+'</div>';
+}
+$('#secAxes').onclick=e=>{
+  const b=e.target.closest('[data-item]');if(!b)return;
+  const id=b.dataset.item;
+  S.on.guide=true;
+  drawCtl();seek(S.clip.keys[C.items[id].at]);
+  if(innerWidth<900)$('.screen').scrollIntoView({block:'start'});
+};
+function message(){
+  const k=C.kakao_cta,f=S.first;
+  const t=S.coverage.partial?k.template_partial:{flag:k.template,borderline:k.template_borderline,stable:k.template_stable,unread:k.template_borderline}[f.state];
+  return fill(S.clip.tempo?t:t.split('\n').filter(s=>!s.includes('{ratio}')).join('\n'),{
+    ...S.coverage,place:S.place||k.place_default,concern:concern().label,item:C.items[f.id].name,value:val(f.id,f.v),
+    view:C.views[S.clip.view]+(S.clip.demo?' 예시':''),club:club().label,ratio:ratio(S.clip.tempo)
+  });
+}
+function drawMedia(){
+  const r=C.recommend,ids=[...new Set(S.first.state==='flag'?[...r.by_item[S.first.id],...r.by_concern[S.concern],...r.hold]:r.hold)].slice(0,r.max);
+  $('#secMedia').innerHTML=`<h2>이어서 볼 내용</h2><ul class="media">${ids.map(i=>{const c=C.contents[i];return `<li><a href="${c.url}" target="_blank" rel="noopener"><span class="ic">${ic(c.channel==='youtube'?'vid':'doc')}</span><span><b>${c.title}</b><span class="small">${c.channel==='youtube'?'유튜브':'네이버 블로그'} ${c.length||c.kind}</span></span>${ic('pin')}</a></li>`}).join('')}</ul>`;
+}
+export function drawAsk(){
+  const k=C.kakao_cta;
+  $('#ask').innerHTML=`<div><h2>${k.title}</h2><p style="margin-top:6px">${k.body}</p></div><div style="display:grid;gap:12px"><div class="places" role="radiogroup" aria-label="레슨 지역">${radios('place',k.place_options.map(p=>({id:p,l:p})),S.place,'l')}</div>
+   <pre id="msg">${message()}</pre><button class="btn" type="button" data-ask>${k.button}</button><div class="row"><a class="txt" href="${C.contents.kakao.url}" target="_blank" rel="noopener">카카오톡 열기</a><a class="txt" href="${C.contents.blog_first_lesson.url}" target="_blank" rel="noopener">${k.secondary}</a></div></div>`;
+}
+export const copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch{
+  const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();
+  let r=false;try{r=document.execCommand('copy')}catch{}a.remove();return r}};
+
+document.addEventListener('click',async e=>{
+  if(!e.target.closest('[data-ask]'))return;
+  const done=await copy(message());
+  toast(done?C.kakao_cta.toast:C.kakao_cta.copy_failed);
+  if(done)window.open(C.contents.kakao.url,'_blank','noopener');
+  $('#ask').scrollIntoView({block:'center'});
+});
+export function refresh(){
+  S.first=primary(S.clip.items,concern().priority[S.clip.view]);
+  S.coverage=coverage(S.clip.items,concern().priority[S.clip.view]);
+  header();link();drawMedia();drawAsk();drawCard();
+  historyPanel($('#secLog'),S.clip.view,S.first.id,S.club);
+}
+export function result(){
+  const m=S.clip;
+  $('#home').textContent=m.demo?'내 스윙으로 해보기':'처음으로';
+  S.i=m.keys.I;
+  $('#meta').textContent=[C.views[m.view],club().label,m.demo?'프로 예시':m.fps+' fps'].join(' · ');
+  $('#end').innerHTML=['limit_2d','ball_flight','threshold','percent','safety','journal','affiliation'].map(k=>'<p class="small">'+C.disclaimers[k]+'</p>').join('')+
+    '<p class="small">'+C.result.source_label+' · '+C.sources_public_label+'</p>';
+  drawCtl();tempo();axes();drawRatio();refresh();draw();
+  $$('.bug h1').find(h=>h.offsetParent)?.focus({preventScroll:true});
+}
+let askSeen=false;
+export function dockCheck(){$('#dock').classList.toggle('off',$('#result').hidden||askSeen||scrollY<260)}
+new IntersectionObserver(e=>{askSeen=e[0].isIntersecting;dockCheck()}).observe($('#ask'));
+addEventListener('scroll',dockCheck,{passive:true});

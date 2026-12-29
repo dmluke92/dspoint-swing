@@ -1,0 +1,215 @@
+import {Input, BlobSource, ALL_FORMATS, CanvasSink} from '../assets/mediabunny.mjs';
+import {body,findSwing,findPositions,findView,plausible,usable,median,measure,findBalls,leaveTime} from './geometry.mjs';
+import {takeaway,tempo,nearest,consensus,agrees} from './decision.mjs';
+import {reader,model,canvas} from './pose.mjs';
+
+function contact(frames,pos,a) {
+  const {ank,len}=body(a.p), scale=Math.min(1,360/(len*a.image.height));
+  const h=Math.round(a.image.height*scale), w=Math.round(a.image.width*scale);
+  const y=Math.max(0,Math.floor((ank.y-.18*len)*h)), height=Math.min(h-y,Math.ceil(.5*len*h));
+  if(height<1)return null;
+  const x=canvas(w,height).getContext('2d',{willReadFrequently:true});
+  const pixels=f=>{
+    x.drawImage(f.image,0,-y,w,h);
+    const data=x.getImageData(0,0,w,height).data,out=new Uint8Array(w*height);
+    for(let i=0;i<out.length;i++)out[i]=data[i*4];
+    return out;
+  };
+  const [P,T,F,G]=[pos.T-.2,pos.T,pos.I+.3,pos.F].map(t=>pixels(nearest(frames,t)));
+  const balls=findBalls(P,T,F,G,w,height,len*h*.025);
+  if(!balls.length)return null;
+  const near=frames.filter(f=>f.t>=pos.I-.1&&f.t<=pos.I+.16).map(f=>({t:f.t,a:pixels(f)}));
+  const time=leaveTime(balls,T,F,near);
+  return time!=null&&time-pos.I>=-.045&&time-pos.I<=.04?time:null;
+}
+
+function cropBox(samples,aspect){
+  const good=samples.filter(usable), size=median(good.map(s=>body(s.p).len));
+  const x=median(good.map(s=>body(s.p).hip.x)), y=median(good.map(s=>body(s.p).hip.y));
+  const h=Math.min(1,Math.max(.35,size*1.85)),w=Math.min(aspect,h*1.18);
+  return {x:Math.max(0,Math.min(aspect-w,x-w/2)),y:Math.max(0,Math.min(1-h,y-h*.57)),w,h};
+}
+
+class DecodeError extends Error {}
+
+async function* decode(track,height,times,from,to){
+  try{
+    const sink=new CanvasSink(track,{height,poolSize:1});
+    yield* times?sink.canvasesAtTimestamps(times):sink.canvases(from,to);
+  }catch(cause){throw new DecodeError('decode',{cause})}
+}
+
+function waitEvent(video,event,signal,ready=()=>true){
+  return new Promise((resolve,reject)=>{
+    signal?.throwIfAborted();
+    const timer=setTimeout(fail,20000);
+    function finish(error){
+      clearTimeout(timer);
+      video.removeEventListener(event,check);
+      video.removeEventListener('error',fail);
+      signal?.removeEventListener('abort',abort);
+      if(error)reject(error);else resolve();
+    }
+    function check(){if(ready())finish()}
+    function fail(){finish(Error('영상을 열 수 없습니다. MP4 영상을 선택하세요.'))}
+    function abort(){finish(signal.reason)}
+    video.addEventListener(event,check);
+    video.addEventListener('error',fail);
+    signal?.addEventListener('abort',abort,{once:true});
+  });
+}
+
+async function* sample(video,height,times,signal){
+  const image=canvas(Math.round(height*video.videoWidth/video.videoHeight),height);
+  const ctx=image.getContext('2d',{willReadFrequently:true});
+  for(const t of times){
+    signal?.throwIfAborted();
+    const seeked=waitEvent(video,'seeked',signal);
+    const painted=new Promise(resolve=>{
+      if(!video.requestVideoFrameCallback)return resolve(null);
+      const id=video.requestVideoFrameCallback((_,meta)=>{
+        clearTimeout(timer);
+        resolve(meta.mediaTime);
+      });
+      const timer=setTimeout(()=>{video.cancelVideoFrameCallback(id);resolve(null)},450);
+    });
+    video.currentTime=t;
+    await seeked;
+    if(!video.requestVideoFrameCallback)await new Promise(r=>setTimeout(r,40));
+    const timestamp=await painted??video.currentTime;
+    ctx.drawImage(video,0,0,image.width,height);
+    yield {canvas:image,timestamp};
+  }
+}
+
+export async function analyze(file,progress=()=>{},signal){
+  if(globalThis.VideoDecoder){
+    const input=new Input({source:new BlobSource(file),formats:ALL_FORMATS});
+    try{
+      let track,duration;
+      try{
+        track=await input.getPrimaryVideoTrack();
+        if(track&&await track.canDecode())duration=await input.computeDuration();
+      }catch{ /* 컨테이너 판독 실패 시 브라우저 디코더로 재시도 */ }
+      if(Number.isFinite(duration)){
+        try{return await processSwing(track,null,duration,progress,signal)}
+        catch(e){if(!(e instanceof DecodeError))throw e}
+      }
+    }finally{input.dispose()}
+  }
+  signal?.throwIfAborted();
+  const video=Object.assign(document.createElement('video'),{muted:true,playsInline:true,preload:'auto',hidden:true});
+  const url=URL.createObjectURL(file);
+  try{
+    const loaded=waitEvent(video,'loadeddata',signal);
+    video.src=url;
+    await loaded;
+    if(!Number.isFinite(video.duration)){
+      const changed=waitEvent(video,'durationchange',signal,()=>Number.isFinite(video.duration));
+      video.currentTime=1e7;
+      await changed;
+    }
+    return await processSwing(null,video,video.duration,progress,signal);
+  }finally{
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    video.remove();
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function processSwing(track,video,duration,progress,signal){
+  const displayHeight=track?.displayHeight??video.videoHeight;
+  const aspect=(track?.displayWidth??video.videoWidth)/displayHeight;
+  const frames=[];
+  let done=false;
+  const update=async (message,n,image)=>{
+    signal?.throwIfAborted();
+    progress(message,n,image);
+    await new Promise(r=>setTimeout(r,0));
+  };
+  try{
+    if(!Number.isFinite(duration)||duration>30||duration<.7)throw Error('어드레스부터 피니시까지 30초 이내 영상을 선택하세요. 사진 앱에서 스윙 한 번만 남기고 자른 뒤 다시 올려 주세요.');
+    if(video)await video.play().then(()=>video.pause(),()=>{});
+    await update('자세 인식 준비 중',.01);
+    const read=reader(await model());
+    const coarseHeight=Math.min(540,Math.round(760/aspect));
+    const all=[];
+    // WebCodecs가 되돌려 준 실제 표시 시각을 사용한다. 이전 seek 화면을 읽지 않는다.
+    const times=Array.from({length:Math.ceil(duration*10)},(_,i)=>i/10);
+    for await(const frame of track?decode(track,coarseHeight,times):sample(video,coarseHeight,times,signal)){
+      if(!frame||frame.timestamp===all.at(-1)?.t)continue;
+      all.push(read(frame.canvas,frame.timestamp));
+      if(all.length%3===1)await update('풀스윙 찾는 중',.04+.36*frame.timestamp/duration,frame.canvas);
+    }
+    const swing=findSwing(all);
+    if(!swing)throw Error('풀스윙을 찾지 못했습니다. 머리부터 발끝과 두 손이 모두 보이는 일반 속도 풀스윙 영상을 선택해 주세요.');
+    const from=Math.max(0,swing.top-1.85), to=Math.min(duration,swing.impact+1.94);
+    const around=all.filter(s=>usable(s)&&s.t>=from&&s.t<=to);
+    if(median(around.map(s=>body(s.p).len))*displayHeight<150)throw Error('몸이 너무 작게 찍혔습니다. 머리부터 발끝까지 화면에 크게 들어오도록 가까이서 다시 찍어 주세요.');
+    const box=cropBox(around,aspect);
+    const fineHeight=Math.min(displayHeight,Math.round(800/Math.max(1,aspect)));
+    const step=Math.max(1/30,(to-from)/240);
+    const fine=track?decode(track,fineHeight,null,from,to):
+      sample(video,fineHeight,Array.from({length:Math.ceil((to-from)/step)},(_,i)=>from+i*step),signal);
+    // 한 스윙만 보관한다. 고속 영상도 프레임을 건너뛰지 않도록 메모리 상한을 둔다.
+    const height=Math.min(600,Math.round(820/box.w*box.h)),width=Math.round(height*box.w/box.h);
+    for await(const f of fine){
+      if(frames.length>=300)throw Error('슬로모션 등 장면 수가 너무 많은 영상입니다. 일반 속도(30~60프레임) 영상으로 다시 선택해 주세요.');
+      const image=canvas(width,height),h=f.canvas.height;
+      image.getContext('2d',{willReadFrequently:true}).drawImage(f.canvas,box.x*h,box.y*h,box.w*h,box.h*h,0,0,width,height);
+      frames.push({...read(image,f.timestamp),image});
+      if(frames.length%3===1)await update('손과 몸의 움직임 확인 중',.41+.4*(f.timestamp-from)/(to-from),image);
+    }
+    const sw=findSwing(frames)??swing, good=frames.filter(usable);
+    if(good.length<10)throw Error('손이 가려져 동작을 구분하지 못했습니다. 두 손과 클럽이 잘 보이도록 밝은 곳에서 다시 찍어 주세요.');
+    const pos=findPositions(frames,sw);
+    if(pos.A==null)throw Error('어드레스 정지 장면이 보이지 않습니다. 치기 전 1초 이상 멈춘 일반 속도 영상을 선택해 주세요.');
+    const start=takeaway(frames,pos);
+    const hit=contact(frames,pos,nearest(good,pos.A));
+    pos.I=hit??pos.I+.01;
+    if(start!=null)pos.A=Math.min(start,pos.A);
+    const keys={},mirror={},original={};
+    for(const k of 'ABTIF'){
+      const f=nearest(good,pos[k]);
+      pos[k]=f.t;
+      keys[k]=frames.indexOf(f);
+      original[k]=f;
+      mirror[k]=read(f.image,f.t,true);
+    }
+    if(!plausible(original)||!Object.values(pos).every((v,i,a)=>!i||v>a[i-1]))
+      throw Error('다섯 동작을 구분하지 못했습니다. 한 번의 풀스윙을 선택하세요.');
+    const view=findView(original.A.p);
+    if(view==='slant')throw Error('카메라 각도가 비스듬합니다. 후방은 공과 타깃 선과 나란히, 정면은 가슴을 마주 보고 다시 찍어 주세요.');
+    const ghost=read(original.A.image,pos.A,false,true).ghost;
+    const after=frames.filter(s=>s.t>=pos.F&&s.t<=pos.F+.6),reflected=[];
+    for(const f of after){
+      reflected.push(read(f.image,f.t,true));
+      if(reflected.length%4===1)await update('좌우 반전 교차 확인 중',.82+.17*reflected.length/after.length,f.image);
+    }
+    const reliable=Object.fromEntries(Object.keys(pos).map(k=>[k,agrees(original[k],mirror[k])]));
+    const first=measure(view,original,frames);
+    const second=mirror.A.p&&mirror.T.p&&mirror.I.p?measure(view,mirror,reflected):{};
+    const items=consensus(view,[first,second]);
+    for(const c of items){
+      // 피니시의 발목을 서로 다른 발로 읽은 경우 평균값을 표시하지 않는다.
+      const footMismatch=c.id==='stand' && c.hi-c.lo>2*c.error;
+      if(!reliable.A||!reliable[c.at]||footMismatch){
+        c.state='unread';c.v=null;c.reason='doubt';
+      }else if(c.v==null)c.reason=c.id==='hold'?'short':(['ee','deep'].includes(c.id)&&Math.abs(original.A.p[27].x-original.A.p[28].x)>.09*body(original.A.p).len?'slant':'clothes');
+    }
+    const fps=Math.round(1/median(frames.slice(1).map((s,i)=>s.t-frames[i].t)));
+    const reads=[first,second].map(m=>Object.fromEntries(items.map(c=>[c.id,m[c.id]?.v??null])));
+    done=true;
+    return {frames,keys,view,items,pos,reads,ghost,tempo:tempo(pos,start),fps,ball:hit!=null};
+  } finally {
+
+    if(!done)release({frames});
+  }
+}
+export function release(clip){
+  if(!clip)return;
+  for(const f of clip.frames)f.image.width=0;
+  if(clip.ghost)clip.ghost.width=0;
+}

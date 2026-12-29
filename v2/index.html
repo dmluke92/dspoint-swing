@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e12">
+<meta name="robots" content="noindex">
+<title>D's Point SWING LAB v2</title>
+<meta name="description" content="영상 하나로 먼저 볼 곳 1개와 연습법을 확인합니다.">
+<meta property="og:title" content="D's Point SWING LAB v2">
+<meta property="og:description" content="영상 하나로 먼저 볼 곳 1개와 연습법을 확인합니다.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dmluke92.github.io/dspoint-swing/v2/assets/start.jpg">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./styles/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M6 4.5h4.2v15H6zM13.8 4.500H18v15h-4.200z"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+  <symbol id="guide" viewBox="0 0 24 24"><path d="M6 20L15 5"/><path d="M19 4v16" stroke-dasharray="3 3"/></symbol>
+  <symbol id="path" viewBox="0 0 24 24"><path d="M4 18C5 9 10 4 18 4"/><path d="M19 9c-3 7-7 10-11 11"/></symbol>
+  <symbol id="ghost" viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6" stroke-dasharray="2.5 2.5"/></symbol>
+  <symbol id="split" viewBox="0 0 24 24"><rect x="3" y="5" width="7.5" height="14" rx="1"/><rect x="13.5" y="5" width="7.5" height="14" rx="1"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.500L12 3.500l4 4M5 12v7.500h14V12"/></symbol>
+  <symbol id="log" viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/></symbol>
+  <symbol id="vid" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M10.5 9.500v5l4-2.500z"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M6 3.500h9l4 4v13H6zM9 11h7M9 15h7"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="chk" viewBox="0 0 24 24"><path d="M5 12.500l4.5 4.500L19 7"/></symbol>
+  <!-- 상태는 색과 모양을 함께 쓴다 -->
+  <symbol id="s-flag" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="s-borderline" viewBox="0 0 12 12"><path d="M6 .5L11.5 6 6 11.5.5 6z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="s-stable" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="s-unread" viewBox="0 0 12 12"><path d="M1.5 6h9" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+</svg>
+<main>
+<section id="start">
+  <div class="hero">
+    <img id="heroImg" src="./assets/logo.png" alt="D's Point">
+    <div class="bar"><span>D's Point SWING LAB</span><button class="badge" id="toLog" type="button"><svg class="i"><use href="#log"/></svg><span id="logBadge"></span></button></div>
+  </div>
+  <div class="form">
+    <div><h1 data-t="start.title"></h1><p data-t="start.sub"></p></div>
+    <p id="error" role="alert" tabindex="-1" hidden></p>
+    <div class="inapp" id="inapp" hidden><b data-t="start.inapp.title"></b><span data-t="start.inapp.body"></span><button class="txt" type="button" id="copyLink" data-t="start.inapp.copy_link"></button></div>
+    <fieldset><legend data-t="start.concern_label"></legend><div class="concerns" id="concerns"></div><p class="hint" id="viewHint" aria-live="polite"></p></fieldset>
+    <fieldset><legend data-t="start.club_label"></legend><div class="clubs" id="clubs"></div></fieldset>
+    <div>
+      <div class="go">
+        <button class="btn" type="button" id="pick" data-t="start.pick"></button>
+        <button class="btn q" type="button" id="shoot" data-t="start.record"></button>
+        <button class="btn q" type="button" id="demo" data-t="start.demo"></button>
+      </div>
+      <p class="hint" data-t="start.shoot_guide"></p>
+      <p class="hint" data-t="start.privacy_line"></p>
+
+      <input type="file" id="second" accept="video/*" hidden>
+      <input type="file" id="file" accept="video/*" hidden>
+    </div>
+  </div>
+  <div class="foot">
+    <p class="small" data-t="disclaimers.affiliation"></p>
+    <p class="small" data-t="disclaimers.journal"></p>
+  </div>
+</section>
+
+<section class="stage" id="cam" hidden>
+  <div class="say"><p id="tip" role="status"></p><p class="small">시작을 누르면 10초 뒤 15초 동안 촬영</p></div>
+  <div class="view0"><video id="camImg" muted playsinline></video><div class="fr" id="fr"><span>머리</span><span>발과 공</span></div></div>
+  <div class="act"><button class="btn" id="rec" type="button" disabled>시작</button><button class="txt" id="camClose" type="button">닫기</button></div>
+</section>
+
+<section class="stage" id="busy" hidden>
+  <canvas id="bcv" width="560" height="700" aria-hidden="true"></canvas>
+  <p id="step" role="status"></p>
+  <div class="steps" id="steps"><i></i><i></i><i></i></div>
+  <button class="txt" id="cancel" type="button">분석 취소</button>
+</section>
+
+<section id="result" hidden>
+  <div class="left">
+    <div class="rtop"><button class="txt" id="home" type="button">처음으로</button><p id="meta"></p></div>
+    <div id="bugM"></div>
+    <div class="screen">
+      <canvas id="cv" role="img" aria-label="스윙 재생 화면"></canvas>
+    </div>
+    <div class="ctl">
+      <div class="tl0"><button class="pbtn" id="playB" type="button" aria-label="재생"><svg><use href="#play"/></svg></button><div class="scrub"><div class="tr" id="track"></div><div class="hd" id="head"></div><input type="range" id="range" min="0" step="1" aria-label="장면 이동"></div></div>
+      <div class="pos" id="pos"></div>
+      <div class="row"><div class="seg" id="speeds" role="group" aria-label="재생 속도"></div><div class="step2"><button type="button" id="bk" aria-label="앞 장면"><svg class="i"><use href="#prev"/></svg></button><button type="button" id="fw" aria-label="뒤 장면"><svg class="i"><use href="#next"/></svg></button></div></div>
+      <div class="tog" id="tog"></div>
+      <p class="leg" id="leg"></p>
+    </div>
+  </div>
+  <div class="right">
+
+    <div id="bugD"></div>
+    <div class="body">
+      <section class="sec w" id="secLink"></section>
+      <section class="sec" id="secTempo"></section>
+      <section class="sec" id="secAxes"></section>
+      <section class="sec w" id="secLog"></section>
+      <section class="sec w" id="secShare">
+        <h2>결과 카드</h2>
+        <div class="shr">
+          <div class="prev"><canvas id="card" role="img" aria-label="공유 이미지 미리보기"></canvas></div>
+          <div style="display:grid;gap:14px">
+            <div class="seg" id="ratio" role="group" aria-label="카드 크기"></div>
+            <div><label class="sw"><input type="checkbox" id="photo"><span data-t="share_card.consent"></span></label><p class="small" data-t="share_card.consent_note"></p></div>
+            <div class="two"><button class="btn q" type="button" id="save" data-t="share_card.save"></button><button class="btn q" type="button" id="share" data-t="share_card.share"></button></div>
+          </div>
+        </div>
+      </section>
+      <section class="sec w" id="secMedia"></section>
+      <section class="ask" id="ask"></section>
+      <div class="end" id="end"></div>
+    </div>
+  </div>
+  <div class="dock off" id="dock"><button class="btn" type="button" data-ask data-t="kakao_cta.button"></button><button class="btn q" type="button" id="dockShare" aria-label="결과 카드로 이동"><svg class="i"><use href="#share"/></svg></button></div>
+</section>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="journal"><button type="button" class="txt" id="closeLog">닫기</button><div id="history"></div></dialog>
+<script type="module" src="./player/app.mjs"></script>
+<dialog id="cardModal"><form method="dialog"><button class="txt">닫기</button></form><p>이미지를 길게 눌러 사진첩에 저장하세요.</p><img alt="스윙 분석 공유 카드"></dialog>
+</body></html>
