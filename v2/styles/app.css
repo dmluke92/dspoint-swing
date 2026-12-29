@@ -215,6 +215,10 @@ legend{font-weight:700;font-size:.9375rem;margin-bottom:8px;color:var(--soft)}
 .ask{margin:6px calc(var(--pad)*-1) 0;padding:26px var(--pad) 28px;background:var(--s2);display:grid;gap:14px}
 .ask h2{font-size:1.5rem}
 .ask pre{font:inherit;font-size:.9375rem;white-space:pre-wrap;padding:14px;border-radius:var(--r2);background:var(--bg);user-select:all;-webkit-user-select:all}
+.ask-btns{display:grid;gap:8px}
+.ask .btn.q{background:var(--bg);border:1px solid var(--line2)}
+.ask .btn.q:hover{background:var(--s3)}
+.support-link{min-height:auto;color:var(--soft)}
 .places{display:flex;gap:8px}.places .pick{flex:1}.places .pick span{justify-content:center;min-height:44px}
 .end{padding:28px 0 120px;display:grid;gap:10px}
 .dock{position:fixed;z-index:9;inset:auto 0 0;padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 56px;gap:8px;transition:transform .25s var(--ease),visibility .25s}

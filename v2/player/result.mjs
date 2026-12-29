@@ -91,6 +91,11 @@ function message(){
     view:C.views[S.clip.view]+(S.clip.demo?' 예시':''),club:club().label,ratio:ratio(S.clip.tempo)
   });
 }
+function feedbackMessage(){
+  const lines=message().split('\n');
+  lines[0]=`스윙랩 보고 왔어요 / ${C.kakao_cta.feedback_prefix} / ${concern().label}`;
+  return lines.join('\n');
+}
 function drawMedia(){
   const r=C.recommend,ids=[...new Set(S.first.state==='flag'?[...r.by_item[S.first.id],...r.by_concern[S.concern],...r.hold]:r.hold)].slice(0,r.max);
   $('#secMedia').innerHTML=`<h2>이어서 볼 내용</h2><ul class="media">${ids.map(i=>{const c=C.contents[i];return `<li><a href="${c.url}" target="_blank" rel="noopener"><span class="ic">${ic(c.channel==='youtube'?'vid':'doc')}</span><span><b>${c.title}</b><span class="small">${c.channel==='youtube'?'유튜브':'네이버 블로그'} ${c.length||c.kind}</span></span>${ic('pin')}</a></li>`}).join('')}</ul>`;
@@ -98,15 +103,16 @@ function drawMedia(){
 export function drawAsk(){
   const k=C.kakao_cta;
   $('#ask').innerHTML=`<div><h2>${k.title}</h2><p style="margin-top:6px">${k.body}</p></div><div style="display:grid;gap:12px"><div class="places" role="radiogroup" aria-label="레슨 지역">${radios('place',k.place_options.map(p=>({id:p,l:p})),S.place,'l')}</div>
-   <pre id="msg">${message()}</pre><button class="btn" type="button" data-ask>${k.button}</button><div class="row"><a class="txt" href="${C.contents.kakao.url}" target="_blank" rel="noopener">카카오톡 열기</a><a class="txt" href="${C.contents.blog_first_lesson.url}" target="_blank" rel="noopener">${k.secondary}</a></div></div>`;
+   <pre id="msg">${message()}</pre><div class="ask-btns"><button class="btn" type="button" data-ask>${k.button}</button><button class="btn q" type="button" data-feedback>${k.feedback_button}</button></div><p class="small">${k.feedback_note}</p><div class="row"><a class="txt" href="${C.contents.kakao.url}" target="_blank" rel="noopener">카카오톡 열기</a><a class="txt" href="${C.contents.blog_first_lesson.url}" target="_blank" rel="noopener">${k.secondary}</a></div></div>`;
 }
 export const copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch{
   const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();
   let r=false;try{r=document.execCommand('copy')}catch{}a.remove();return r}};
 
 document.addEventListener('click',async e=>{
-  if(!e.target.closest('[data-ask]'))return;
-  const done=await copy(message());
+  const isFeedback=Boolean(e.target.closest('[data-feedback]'));
+  if(!isFeedback&&!e.target.closest('[data-ask]'))return;
+  const done=await copy(isFeedback?feedbackMessage():message());
   toast(done?C.kakao_cta.toast:C.kakao_cta.copy_failed);
   if(done)window.open(C.contents.kakao.url,'_blank','noopener');
   $('#ask').scrollIntoView({block:'center'});
@@ -122,8 +128,9 @@ export function result(){
   $('#home').textContent=m.demo?'내 스윙으로 해보기':'처음으로';
   S.i=m.keys.I;
   $('#meta').textContent=[C.views[m.view],club().label,m.demo?'프로 예시':m.fps+' fps'].join(' · ');
+  const support=C.kakao_cta.support_url?`<p class="small"><a class="txt support-link" href="${C.kakao_cta.support_url}" target="_blank" rel="noopener">${C.kakao_cta.support_label}</a></p>`:'';
   $('#end').innerHTML=['limit_2d','ball_flight','threshold','percent','safety','journal','affiliation'].map(k=>'<p class="small">'+C.disclaimers[k]+'</p>').join('')+
-    '<p class="small">'+C.result.source_label+' · '+C.sources_public_label+'</p>';
+    '<p class="small">'+C.result.source_label+' · '+C.sources_public_label+'</p>'+support;
   drawCtl();tempo();axes();drawRatio();refresh();draw();
   $$('.bug h1').find(h=>h.offsetParent)?.focus({preventScroll:true});
 }
