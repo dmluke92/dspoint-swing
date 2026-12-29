@@ -6,7 +6,7 @@ export const ic=n=>`<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`
 export const sig=(s,t)=>`<span class="sig ${s}"><svg aria-hidden="true"><use href="#s-${s}"/></svg>${t??C.states[s].label}</span>`;
 export const CSS=getComputedStyle(document.documentElement),col=n=>CSS.getPropertyValue('--'+n).trim();
 
-export const S={concern:'slice',club:'driver',place:null,ratio:'story',photo:false,i:0,speed:.25,playing:false,on:{guide:true,path:true,ghost:false,compare:false}};
+export const S={concern:'all',club:'iron',place:null,ratio:'story',photo:false,i:0,speed:.25,playing:false,on:{guide:true,path:true,ghost:false,compare:false}};
 export const concern=()=>C.concerns.find(c=>c.id===S.concern);
 export const club=()=>C.clubs.find(c=>c.id===S.club);
 export const val=(id,n)=>Number.isFinite(n)?Number(n.toFixed(1))+C.items[id].unit:'—';

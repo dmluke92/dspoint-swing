@@ -44,7 +44,7 @@ function link(){
     ${facts([[r.drill_good,d.feedback_good],[r.drill_bad,d.feedback_bad],['안전',d.caution]])}
     <p class="small">${C.disclaimers.drill}</p><p class="small">${r.source_label} · ${d.source}</p></section>`;
   $('#secLink').innerHTML=`<h2>${r.concern_prefix}</h2>
-   <div class="chips" role="radiogroup" aria-label="${C.start.concern_label}">${radios('c1',C.concerns,S.concern,'short')}</div>
+   <div class="chips" role="radiogroup" aria-label="${C.start.concern_label}">${radios('c1',[C.concerns.find(c=>c.id==='all'),...C.concerns.filter(c=>c.id!=='all')],S.concern,'short')}</div>
    <div class="link"><div><p class="lead">${body}</p><p class="small">${r.cause_line}</p><br>${band(S.first)}</div>
     ${facts([...intro,['볼 수 없는 것',c.app_cannot],[r.self_check_label,it.self_check]])}</div>
     ${state==='borderline'?`<aside class="holdbox"><strong>${C.states.borderline.action}</strong><p>${C.states.borderline.action_note}</p></aside>`:''}

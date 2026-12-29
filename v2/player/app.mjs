@@ -8,7 +8,9 @@ import {stop,drawCtl,seek} from './player.mjs';
 
 S.log=[];
 function start(){
-  $('#concerns').innerHTML=radios('c0',C.concerns,S.concern,'label');
+  const all=C.concerns.find(c=>c.id==='all'),others=C.concerns.filter(c=>c.id!=='all');
+  $('#concerns').innerHTML=`<label class="pick pick-main"><input type="radio" name="c0" value="all" ${S.concern==='all'?'checked':''}><span><b>${all.label}</b><small>잘 모르겠으면 이대로 시작</small></span></label>`+
+    `<div class="sel-wrap ${S.concern!=='all'?'on':''}"><select id="concernOpt" name="c0_opt" aria-label="특정 고민 선택"><option value="" ${S.concern==='all'?'selected':''}>특정 고민 선택 (선택사항)</option>${others.map(o=>`<option value="${o.id}" ${S.concern===o.id?'selected':''}>${o.label}</option>`).join('')}</select><svg class="i" aria-hidden="true"><use href="#down"/></svg></div>`;
   $('#clubs').innerHTML=radios('club',C.clubs,S.club,'label');
   $('#viewHint').textContent=concern().view_note;
   $('#logBadge').textContent=fill(C.start.journal_badge,{count:S.log.length});
@@ -78,6 +80,7 @@ async function run(file,second=false){
 document.addEventListener('change',e=>{
   const {name,value}=e.target;
   if(name==='c0'){S.concern=value;S.club=concern().club_default;start()}
+  if(name==='c0_opt'){S.concern=value||'all';S.club=concern().club_default;start();$('#concernOpt')?.focus({preventScroll:true})}
   if(name==='club')S.club=value;
   if(name==='c1'){S.concern=value;refresh()}
   if(name==='place'){S.place=value;drawAsk()}
