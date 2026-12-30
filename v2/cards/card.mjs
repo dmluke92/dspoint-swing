@@ -7,7 +7,7 @@ export function drawCard(){
   const {partial,measured,total,unread}=S.coverage;
   const sk=col(partial?'none':tone[first.state]);
   x.fillStyle=col('bg');x.fillRect(0,0,W,H);
-  pane(x,d,d.keys.I,0,sc,{photo:S.photo,guide:true,path:true,oy});
+  pane(x,d,d.keys[first.state==='flag'?first.at:'I'],0,sc,{photo:S.photo,guide:true,path:true,oy});
   let g=x.createLinearGradient(0,by-260,0,by+60);g.addColorStop(0,'#0a0e1200');g.addColorStop(1,'#0a0e12');x.fillStyle=g;x.fillRect(0,by-260,W,320);x.fillStyle=col('bg');x.fillRect(0,by+60,W,H);
   g=x.createLinearGradient(0,0,0,story?420:230);g.addColorStop(0,'#0a0e12e6');g.addColorStop(1,'#0a0e1200');x.fillStyle=g;x.fillRect(0,0,W,story?420:230);
   x.textBaseline='alphabetic';F(42);txt(s.brand,M,story?300:112);F(27,600);txt(s.byline,M,story?342:154,col('soft'));
@@ -18,7 +18,7 @@ export function drawCard(){
   if(!partial&&first.state==='stable'){x.strokeStyle='#14100a';x.lineWidth=16;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(M+40,by+106);x.lineTo(M+86,by+150);x.lineTo(M+176,by+56);x.stroke()}
   else{const value=partial?`${measured}/${total}`:val(first.id,first.v);F(136);F(Math.min(136,Math.floor(264/x.measureText(value).width*136)));txt(value,M,by+138,'#14100a')}
   const TX=M+tw+30;F(52);const words=title().split(' ');let l1='';while(words.length&&x.measureText((l1+' '+words[0]).trim()).width<W-TX-M)l1=(l1+' '+words.shift()).trim();
-  const l2=words.join(' ');txt(l1,TX,by+(l2?72:92));if(l2)txt(l2,TX,by+132);F(30,700);txt(partial?`부분 확인 · 제외 ${unread}개`:C.states[first.state].label+' · '+C.items[first.id].name,TX,by+(l2?178:146),sk);
+  const l2=words.join(' ');txt(l1,TX,by+(l2?72:92));if(l2)txt(l2,TX,by+132);F(30,700);txt(partial?`핵심 판정 부분 확인 · 제외 ${unread}개`:first.state==='stable'?'핵심 판정 안정 · 참고 별도':C.states[first.state].label+' · '+C.items[first.id].name,TX,by+(l2?178:146),sk);
   /* 템포 */
   const ty=by+272,bw=W-M*2; if(d.tempo){const {back,down}=d.tempo,bk=bw*back/(back+down);F(44);txt(fill(s.tempo_line,{ratio:ratio(d.tempo)}),M,ty);
   F(28,600);x.textAlign='right';txt(`백스윙 ${back.toFixed(2)}초, 다운스윙 ${down.toFixed(2)}초`,W-M,ty,col('soft'));x.textAlign='left';
@@ -29,7 +29,7 @@ export function drawCard(){
     x.save();x.translate(X,ty+146);x.scale(2,2);x.fillStyle=x.strokeStyle=cc;x.lineWidth=2;x.beginPath();
     if(a.s==='flag')x.fillRect(1,1,10,10);else if(a.s==='borderline'){x.moveTo(6,.5);x.lineTo(11.5,6);x.lineTo(6,11.5);x.lineTo(.5,6);x.fill()}else if(a.s==='stable'){x.arc(6,6,4.2,0,7);x.stroke()}else{x.moveTo(1.5,6);x.lineTo(10.5,6);x.stroke()}x.restore();
     const mixed=a.unread&&a.measured;
-    const label=!mixed?C.states[a.s].label:a.s==='stable'?`${a.measured}/${a.total} 안정`:`${C.states[a.s].short} ${a.count} · 제외 ${a.unread}`;
+    const label=a.note||(!mixed?C.states[a.s].label:a.s==='stable'?`${a.measured}/${a.total} 안정`:`${C.states[a.s].short} ${a.count} · 제외 ${a.unread}`);
     F(27,700);F(Math.min(27,27*195/x.measureText(label).width),700);txt(label,X+34,ty+168,cc)});
   F(26,700);txt(s.invite,M,ty+237);
   F(24,600);txt(s.footnote,M,ty+204,col('soft'));x.textAlign='right';txt(s.site,W-M,ty+204,col('soft'));x.textAlign='left';

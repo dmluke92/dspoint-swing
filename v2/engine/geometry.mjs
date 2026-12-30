@@ -193,9 +193,29 @@ export function plane(frames,A,T,I,ball){
       if(l.h<h&&r.h>=h&&Math.abs(r.t-l.t)<.12)return l.x+(r.x-l.x)*(h-l.h)/(r.h-l.h);
     }
   }
-  const gaps=Array.from({length:7},(_,i)=>.25+i*.05).map(h=>pc(crossing(down,h)-crossing(back,h))).filter(Number.isFinite);
-  return {ott:gaps.length>=4?{v:median(gaps)}:null,depth:{v:pc(x(T)-a.sh.x)}};
+  // 같은 높이에서 교차한 손 위치를 어드레스 발 기준으로 환산한 좌표.
+  const pairs=Array.from({length:7},(_,i)=>{
+    const h=.25+i*.05,y=a.hip.y-h*torso;
+    return [{x:crossing(back,h),y},{x:crossing(down,h),y}];
+  }).filter(pair=>pair.every(p=>Number.isFinite(p.x)));
+  const gaps=pairs.map(([b,d])=>pc(d.x-b.x));
+  const rawLine=a.sh.x,shiftedLine=rawLine+(ankle(T)-ankle(A));
+  return {
+    ott:gaps.length>=4?{v:median(gaps),evidence:{pairs,foot,anchor:'front'}}:null,
+    depth:{v:pc(x(T)-rawLine),evidence:{rawLine,shiftedLine,now:handPt(T).x,foot,anchor:'front'}}
+  };
 }
+export const RULE_VERSION = 'v2.1-sprint1';
+export const ROLE = Object.freeze({
+  sway:'verdict', hang:'verdict', rsa:'verdict',
+  tall:'verdict', knee:'verdict', up:'verdict', flat:'verdict', bendT:'verdict',
+  deep:'verdict', rise:'verdict', ott:'verdict', depth:'verdict',
+  drift:'reference', level:'reference', arm:'reference',
+  bend:'reference', ee:'reference', hold:'reference', stand:'guide'
+});
+export const roleOf = id => ROLE[id];
+export const verdictItems = items => items.filter(c => roleOf(c.id)==='verdict');
+
 const CHECKS = {
   face: [
     {id: 'level', at: 'A', name: '어깨 기울기', need: 2, soft: 0},
@@ -227,6 +247,21 @@ const angle = (a, b, c) => { const d = Math.abs(Math.atan2(a.y - b.y, a.x - b.x)
 /* 돌려주는 값: v = 문제 쪽으로 간 정도, 그리고 화면에 그릴 것.
    line·now = 세로선과 지금 자리(x), level·now = 가로선과 지금 높이(y), pts = 이어 그을 관절 */
 function measure(view, key, samples = []) {
+  const results=measureRaw(view,key,samples);
+  for(const {id,at} of CHECKS[view]){
+    const r=results[id];
+    if(!r)continue;
+    const {pts,now,level,line}=r;
+    r.evidence=id==='stand'?{at,foot:r.evidence.foot}:{
+      at, ...(view==='face'?{target:results.target}:{}),
+      ...(pts?{pts}:{}), ...(now!=null?{now}:{}),
+      ...(level!=null?{axis:'y',shiftedLine:level}:{}),
+      ...(line!=null?{shiftedLine:line}:{}), ...r.evidence
+    };
+  }
+  return results;
+}
+function measureRaw(view, key, samples) {
   const {A, B = {}, T, I, F = {}} = key, a = body(A.p), t = body(T.p), i = body(I.p), L = a.len, pc = v => v / L * 100;
   // 손에 들고 찍으면 화면이 움직인다. 그 구간에 땅에 붙어 있는 발목을 기준으로 어드레스 선을 옮긴다.
   // 발목 위치도 몇 % 흔들려서, 옮긴 선과 원래 선 두 가지로 봐도 나왔을 때만 인정한다(더 작은 값을 쓴다)
@@ -242,11 +277,14 @@ function measure(view, key, samples = []) {
     const seat = k => {
       if (!square || !A.edge || !k.edge) return null;
       const m = shift(k, front), line = rear(A.edge) + m.x, now = rear(k.edge);
-      return {v: pc(agree(Math.min((now - line) * ball, (now - rear(A.edge)) * ball), (body(k.p).hip.x - a.hip.x - Math.max(0, m.x * ball) * ball) * ball)), line, now};
+      const gap=Math.min((now-line)*ball,(now-rear(A.edge))*ball);
+      const hip=(body(k.p).hip.x-a.hip.x-Math.max(0,m.x*ball)*ball)*ball;
+      const used=agree(gap,hip);
+      return {v:pc(used),line,now,evidence:{rawLine:rear(A.edge),foot:front,anchor:'front',limitedByHip:used<gap}};
     };
-    const head = k => { if (!k.p) return null; const m = shift(k, front), y = body(k.p).head.y; return {v: pc(Math.min(a.head.y + m.y, a.head.y) - y), level: a.head.y + m.y, now: y}; };
+    const head = k => { if (!k.p) return null; const m = shift(k, front), y = body(k.p).head.y; return {v: pc(Math.min(a.head.y + m.y, a.head.y) - y), level: a.head.y + m.y, now: y, evidence:{rawLine:a.head.y,foot:front,anchor:"front"}}; };
     const tilt = b => 90 - Math.atan2(b.hip.y - b.sh.y, (b.sh.x - b.hip.x) * ball) * DEG;   // 상체가 앞으로 숙은 각도
-    const upright = k => { const b = body(k.p); return {v: tilt(a) - tilt(b), pts: [b.sh, b.hip]}; };
+    const upright = k => { const b = body(k.p); return {v: tilt(a) - tilt(b), pts: [b.sh, b.hip], evidence:{baseline:[a.sh,a.hip]}}; };
     const leg = trail.map(n => A.p[n]);
     const after = F.p ? samples.filter(s => usable(s) && s.t >= F.t && s.t <= F.t + .6).map(s => s.p[23].x + s.p[24].x - 2 * s.p[front].x) : [];
     return {
@@ -258,7 +296,7 @@ function measure(view, key, samples = []) {
       bendT: upright(T), bend: upright(I),
       deep: seat(T), ee: seat(I), rise: head(I),
       // 피니시 뒤 0.4초도 찍히지 않았으면 균형은 말하지 않는다
-      hold: after.length > 4 && samples.some(s => usable(s) && s.t >= F.t + .4 && s.t <= F.t + .61) ? {v: pc((Math.max(...after) - Math.min(...after)) / 2), pts: [mid(F.p[23], F.p[24]), F.p[front]]} : null
+      hold: after.length > 4 && samples.some(s => usable(s) && s.t >= F.t + .4 && s.t <= F.t + .61) ? {v: pc((Math.max(...after) - Math.min(...after)) / 2), pts: [mid(F.p[23], F.p[24]), F.p[front]],evidence:{foot:front,anchor:'front'}} : null
     };
   }
   const target = t.wr.x < a.wr.x ? 1 : -1, trail = e => target > 0 ? e.l : e.r, lead = e => target > 0 ? e.r : e.l;
@@ -266,18 +304,24 @@ function measure(view, key, samples = []) {
   const [sh, el, wr, other] = target > 0 ? [11, 13, 15, 12] : [12, 14, 16, 11];   // 앞쪽(타깃 쪽) 팔
   const mt = shift(T, rearFoot), mi = shift(I, front), foot = I.p[front].x, line = A.edge && trail(A.edge) + mt.x;
   const b = B.p && body(B.p), mb = B.p && shift(B, rearFoot), f = F.p && body(F.p);
+  const swayGap=A.edge&&T.edge?Math.min((line-trail(T.edge))*target,(trail(A.edge)-trail(T.edge))*target):null;
+  const swayUsed=agree(swayGap,(a.hip.x-t.hip.x)*target+Math.min(0,mt.x*target));
+  const hangGap=I.edge?pc((foot-lead(I.edge))*target):null;
+  const hangLimit=pc(Math.min((a.hip.x+mi.x-i.hip.x)*target,(a.hip.x-i.hip.x)*target))+3;
   return {
     target,
     // 오른손이 아래에 있어서 앞쪽 어깨가 조금 높은 게 자연스럽다
     level: {v: pc(A.p[sh].y - A.p[other].y), pts: [A.p[other], A.p[sh]]},
-    drift: b ? {v: pc(Math.min((a.head.x - b.head.x) * target, (a.head.x + mb.x - b.head.x) * target)), line: a.head.x + mb.x, now: b.head.x, high: true} : null,
+    drift: b ? {v: pc(Math.min((a.head.x - b.head.x) * target, (a.head.x + mb.x - b.head.x) * target)), line: a.head.x + mb.x, now: b.head.x, high: true, evidence:{rawLine:a.head.x,foot:rearFoot,anchor:'rear'}} : null,
     // 어드레스부터 머리가 타깃 쪽이면 카메라가 정면이 아닐 수 있어서 판단하지 않는다
-    rsa: pc((a.head.x - a.hip.x) * target) > 3 ? null : {v: pc((t.head.x - t.hip.x) * target), line: t.hip.x, now: t.head.x, high: true},
-    sway: A.edge && T.edge ? {v: pc(agree(Math.min((line - trail(T.edge)) * target, (trail(A.edge) - trail(T.edge)) * target), (a.hip.x - t.hip.x) * target + Math.min(0, mt.x * target))), line, now: trail(T.edge)} : null,
+    rsa: pc((a.head.x - a.hip.x) * target) > 3 ? null : {v: pc((t.head.x - t.hip.x) * target), line: t.hip.x, now: t.head.x, high: true, pts:[t.head,t.hip]},
+    sway: swayGap==null?null:{v:pc(swayUsed),line,now:trail(T.edge),
+      evidence:{foot:rearFoot,anchor:'rear',rawLine:trail(A.edge),limitedByHip:swayUsed<swayGap}},
     // 앞쪽 엉덩이가 앞발 선에 못 미치고, 골반도 어드레스보다 앞으로 가지 않았을 때만 뒤에 남은 것으로 본다
-    hang: I.edge ? {v: Math.min(pc((foot - lead(I.edge)) * target), pc(Math.min((a.hip.x + mi.x - i.hip.x) * target, (a.hip.x - i.hip.x) * target)) + 3), line: foot, now: lead(I.edge)} : null,
+    hang: hangGap==null?null:{v:Math.min(hangGap,hangLimit),line:foot,now:lead(I.edge),
+      evidence:{foot:front,anchor:'front',rawLine:A.p[front].x,limitedByHip:hangLimit<hangGap}},
     arm: {v: 180 - angle(I.p[sh], I.p[el], I.p[wr]), pts: [I.p[sh], I.p[el], I.p[wr]]},
-    stand: f ? {v: pc((F.p[front].x - f.hip.x) * target), line: F.p[front].x, now: f.hip.x} : null
+    stand: f ? {v: pc((F.p[front].x - f.hip.x) * target), evidence:{foot:front}} : null
   };
 }
 

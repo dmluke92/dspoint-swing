@@ -403,3 +403,33 @@ dialog::backdrop{background:#000a}
 .summaryGrid button:hover,.extraChecks button:hover{border-color:var(--sky)}
 
 .focusLabel{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}
+
+/* Sprint 1 · 결과 화면 */
+#result .ctl{grid-template-columns:minmax(0,1fr)}
+.precision,.toolRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.toolRow{grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0}
+.precision button,.toolRow button,#jog{min-height:44px;border:1px solid var(--line2);border-radius:10px;font-size:.875rem;font-weight:700}
+.precision button{padding:0 12px}
+.precision button[aria-pressed=true],.toolRow button[aria-pressed=true]{color:var(--lime);background:var(--s3);border-color:currentColor}
+#jog{touch-action:none;user-select:none;-webkit-user-select:none;cursor:ew-resize;display:grid;place-items:center;background:repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 10px) center/100% 16px no-repeat}
+#jog span{padding:0 8px;color:var(--soft);background:var(--bg)}
+#jog:active{border-color:var(--lime)}
+#drawTools summary{cursor:pointer;color:var(--soft);font-weight:700;line-height:2.5}
+#cv.marking{cursor:crosshair;touch-action:none}
+#drawHint:not(:empty){color:var(--lime)}
+#secLink .bodyCheck{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+#secLink .pain{color:var(--flag);font-weight:700}
+#secLink .feel{margin-bottom:12px;color:var(--lime)}
+#secLink .feel b{display:block;font-size:.8125rem;color:var(--soft)}
+#secLink .holdbox{margin:16px 0 0}
+#result .ref{color:var(--soft);background:var(--s2);padding:3px 8px;border-radius:8px;font-size:.8125rem;font-weight:700;justify-self:start}
+#secSummary .refValues{font-size:.8rem;color:var(--soft)}
+#secSummary .summaryGrid button{align-content:start;grid-template-columns:minmax(0,1fr)}
+#secSummary .sig,#secAxes .sig{white-space:normal;min-width:0}
+#secSummary .sig svg,#secAxes .sig svg{flex:none}
+#secSummary .extraChecks{flex-wrap:wrap}
+#secLog select,#card{max-width:100%}
+@media(min-width:900px) and (min-height:681px){
+  #result .screen:not(:has(#cv[height="700"])){max-width:min(100%,calc((100svh - 412px)*.8));margin:auto}
+  #result .left:has(#drawTools[open]){position:static}
+}

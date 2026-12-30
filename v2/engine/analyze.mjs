@@ -1,6 +1,6 @@
 import {Input, BlobSource, ALL_FORMATS, CanvasSink} from '../assets/mediabunny.mjs';
 import {handPt,body,findSwing,findPositions,findView,plausible,usable,median,measure,findBalls,leaveTime} from './geometry.mjs';
-import {takeaway,tempo,nearest,consensus,agrees} from './decision.mjs';
+import {RULE_VERSION,takeaway,tempo,nearest,consensus,agrees} from './decision.mjs';
 import {reader,model,canvas} from './pose.mjs';
 
 function contact(frames,pos,a) {
@@ -266,16 +266,17 @@ async function processSwing(track,video,duration,progress,signal,club='iron'){
     const second=mirror.A.p&&mirror.T.p&&mirror.I.p?measure(view,mirror,reflected):{};
     const items=consensus(view,[first,second]);
     for(const c of items){
-      // 피니시의 발목을 서로 다른 발로 읽은 경우 평균값을 표시하지 않는다.
+      // 피니시 발목이나 판정 항목을 두 번 읽은 값이 크게 어긋나면 평균값을 표시하지 않는다.
       const footMismatch=c.id==='stand' && c.hi-c.lo>2*c.error;
-      if(!reliable.A||!reliable[c.at]||(c.id==='ott'&&!reliable.T)||footMismatch){
+      if(!reliable.A||!reliable[c.at]||(c.id==='ott'&&!reliable.T)||footMismatch||c.reason==='doubt'){
         c.state='unread';c.v=null;c.reason='doubt';
-      }else if(c.v==null)c.reason=['ott','depth'].includes(c.id)?'hands':c.id==='hold'?'short':(['ee','deep'].includes(c.id)&&Math.abs(original.A.p[27].x-original.A.p[28].x)>.09*body(original.A.p).len?'slant':'clothes');
+      }else if(c.v==null)c.reason=['ott','depth'].includes(c.id)?'hands':c.id==='hold'?'short':c.id==='rsa'?'slant':(['ee','deep'].includes(c.id)&&Math.abs(original.A.p[27].x-original.A.p[28].x)>.09*body(original.A.p).len?'slant':'clothes');
     }
     const fps=Math.round(1/median(frames.slice(1).map((s,i)=>s.t-frames[i].t)));
     const reads=[first,second].map(m=>Object.fromEntries(items.map(c=>[c.id,m[c.id]?.v??null])));
+    const evidenceReads=[first,second].map(m=>Object.fromEntries(items.map(c=>[c.id,m[c.id]?.evidence??null])));
     done=true;
-    return {...(view==="dtl"?guides(original.A,hit,club):{}),frames,keys,view,items,pos,reads,ghost,tempo:tempo(pos,finalStart),fps,ball:hit!=null};
+    return {ruleVersion:RULE_VERSION,evidenceReads,...(view==="dtl"?guides(original.A,hit,club):{}),frames,keys,view,items,pos,reads,ghost,tempo:tempo(pos,finalStart),fps,ball:hit!=null};
   } finally {
 
     if(!done)release({frames});

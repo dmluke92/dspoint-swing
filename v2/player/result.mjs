@@ -1,8 +1,8 @@
 import {S,C,$,$$,ic,fill,concern,club,radios,ratio,title,sig,val,tone,toast} from './common.mjs';
-import {primary,order,coverage} from '../engine/decision.mjs';
+import {primary,order,coverage,roleOf,verdictItems,canCoach} from '../engine/decision.mjs';
 import {historyPanel} from '../storage/journal.mjs';
 import {drawCard,drawRatio} from '../cards/card.mjs';
-import {draw,drawCtl,seek} from './player.mjs';
+import {draw,drawCtl,seek,showEvidence,resetTools} from './player.mjs';
 
 function band(item){
   const {id,state,v,soft,error,disagree}=item;
@@ -29,26 +29,52 @@ function header(){
   const {partial,measured,total,unread}=S.coverage;
   const subtitle=partial?`측정 제외 ${unread}개 · 다시 촬영 권장`:`${sig(state)} ${label}`;
   const tile=partial?`<b>${measured}/${total}</b>`:state==='stable'?ic('chk'):'<b class="num">'+val(id,v)+'</b>';
-  $('#bugM').innerHTML=$('#bugD').innerHTML=`<div class="bug ${partial?'unread':state}"><div class="tile">${tile}</div><div class="what"><span class="focusLabel">#1 먼저 볼 곳</span><h1 tabindex="-1">${title()}</h1><p>${subtitle}</p></div></div>`;
+  $('#bugM').innerHTML=$('#bugD').innerHTML=`<div class="bug ${partial?'unread':state}"><div class="tile">${tile}</div><div class="what"><span class="focusLabel">${state==='flag'?'#1 먼저 볼 곳':state==='borderline'?'직접 확인':'핵심 판정'}</span><h1 tabindex="-1">${title()}</h1><p>${subtitle}</p></div></div>`;
 }
 const facts=entries=>'<dl class="facts">'+entries.map(([key,value])=>'<div><dt>'+key+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
+let answers={};
+function coaching(item){
+  if(!canCoach(item))return '';
+  const it=C.items[item.id],d=it.drill,r=C.result,key=it.body_check,check=C.body_checks[key];
+  const value=answers[key],pain=Object.values(answers).includes('pain');
+  const options=[['ok','편함'],['tight','한쪽이 막힘'],['pain','아픔']];
+  const note=pain?check.if_pain:value==='tight'?check.if_tight:'';
+  const drillHtml=`<section class="drill"><p class="feel"><b>느낌 한 줄</b> ${it.feel}</p>
+      <h3>${r.drill_label} · ${d.name}</h3>
+      <ol>${d.steps.map(s=>'<li>'+s+'</li>').join('')}</ol>
+      ${facts([[r.drill_good,d.feedback_good],[r.drill_bad,d.feedback_bad],['안전',d.caution]])}
+      <p class="small">${C.disclaimers.drill}</p><p class="small">${r.source_label} · ${d.source}</p></section>`;
+  return `<section class="bodyCheck">
+    <h3>몸 확인</h3><p>${check.prompt}</p>
+    <div class="toolRow" role="group" aria-label="몸 확인">${options.map(([id,label])=>
+      `<button type="button" data-answer="${id}" aria-pressed="${id===value}">${label}</button>`).join('')}</div>
+    <p role="status" class="${pain?'pain':'small'}">${note}</p></section>`+
+    (pain?'':value==='tight'?`<details class="tightDrill"><summary>동작 범위를 줄인 뒤 참고할 드릴 보기</summary>${drillHtml}</details>`:drillHtml);
+}
+function jumpEvidence(id){
+  showEvidence(id);
+  if(innerWidth<900)$('.screen').scrollIntoView({block:'start'});
+}
+$('#secLink').onclick=e=>{
+  const {answer,proof}=e.target.dataset;
+  if(proof)return jumpEvidence(proof);
+  if(!answer||!canCoach(S.first))return;
+  answers[C.items[S.first.id].body_check]=answer;
+  $('#coaching').innerHTML=coaching(S.first);
+  $(`[data-answer="${answer}"]`).focus({preventScroll:true});
+};
 function link(){
-  const {id,state}=S.first,it=C.items[id],c=concern(),d=it.drill,r=C.result;
+  const {id,state}=S.first,it=C.items[id],c=concern(),r=C.result;
   const {partial,measured,unread}=S.coverage;
-  const body=partial?`확인된 ${measured}개 항목은 기준선 안쪽이지만, ${unread}개 항목은 측정에서 제외돼 전체 판단이 어렵습니다. 전신이 잘 보이도록 같은 자리에서 다시 촬영해 주세요.`:state==='stable'?C.states.stable.body_none:state==='unread'?C.states.unread.line:
-    state==='borderline'?c.principle:it.links[c.id]||C.link_fallback+' '+it.links.all;
+  const body=partial?`핵심 판정 ${S.coverage.total}개 중 확인된 ${measured}개는 기준선 안쪽이지만, ${unread}개는 측정에서 제외돼 전체 판단이 어렵습니다. 참고 기록은 판정에 넣지 않았습니다. 전신이 잘 보이도록 같은 자리에서 다시 촬영해 주세요.`:state==='stable'?C.states.stable.body_none:state==='unread'?C.states.unread.line:
+    state==='borderline'?C.player.positions[S.first.at]+' 장면을 기준선과 함께 확인해 보세요.':it.links[c.id]||C.link_fallback+' '+it.links.all;
   const intro=state==='flag'?[['측정',it.metric],['뜻',it.meaning]]:[['살펴볼 곳',it.plain]];
-  const drill=`<section class="drill"><h3>${state==='stable'?'유지 연습 드릴':r.drill_label} · ${d.name}</h3>
-    ${state==='flag'?'':state==='stable'?'<p class="small">현재 안정 범위입니다. 감각 유지용으로 참고하세요.</p>':'<p class="small">진단이 확정된 것은 아닙니다. 연습 방법만 참고하세요.</p>'}
-    <ol>${d.steps.map(s=>'<li>'+s+'</li>').join('')}</ol>
-    ${facts([[r.drill_good,d.feedback_good],[r.drill_bad,d.feedback_bad],['안전',d.caution]])}
-    <p class="small">${C.disclaimers.drill}</p><p class="small">${r.source_label} · ${d.source}</p></section>`;
   $('#secLink').innerHTML=`<h2>${r.concern_prefix}</h2>
    <div class="chips" role="radiogroup" aria-label="${C.start.concern_label}">${radios('c1',[C.concerns.find(c=>c.id==='all'),...C.concerns.filter(c=>c.id!=='all')],S.concern,'short')}</div>
    <div class="link"><div><p class="lead">${body}</p><p class="small">${r.cause_line}</p><br>${band(S.first)}</div>
     ${facts([...intro,['볼 수 없는 것',['ott','depth'].includes(id)?'2D 손 궤도 추정입니다. 클럽 페이스, 패스, 구질은 판정할 수 없습니다.':c.app_cannot],[r.self_check_label,it.self_check]])}</div>
-    ${state==='borderline'?`<aside class="holdbox"><strong>${C.states.borderline.action}</strong><p>${C.states.borderline.action_note}</p></aside>`:''}
-    ${state==='unread'?'':drill}`;
+    ${state==='borderline'?`<aside class="holdbox"><strong>${C.states.borderline.action}</strong><p>${C.states.borderline.action_note}</p><button type="button" class="btn" data-proof="${id}">${C.player.positions[S.first.at]} 근거 보기</button></aside>`:''}
+    <div id="coaching">${coaching(S.first)}</div>`;
 }
 function tempo(){
   const t=C.tempo,m=S.clip,d=m.tempo,prev=S.previous;
@@ -63,25 +89,33 @@ function tempo(){
     <p class="small">${t.line} ${fill(t.error_line,{fps:m.fps,ms:(1/m.fps).toFixed(2)})}</p>
     ${m.demo?'':'<p class="small">손이 움직이기 시작한 때부터 '+(m.ball?'공이 사라지기 직전':'손이 가장 낮아진 때 부근')+'까지 추정했습니다.</p>'}`;
 }
+function axisRow(c){
+  const it=C.items[c.id],role=roleOf(c.id),guide=role==='guide',ref=role==='reference';
+  const badge=guide?'<span class="ref">그림 확인</span>':ref?
+    '<span class="ref">참고 · '+(c.v==null?'측정 제외':val(c.id,c.v))+'</span>':
+    sig(c.state,c.v==null?C.states.unread.short:val(c.id,c.v));
+  const desc=guide?it.plain:c.v==null?C.states.unread.reasons[c.reason]||C.states.unread.line:
+    it.plain+' · '+(c.error==null?C.result.error_none:'±'+val(c.id,c.error));
+  return `<button type="button" data-item="${c.id}" data-role="${role}"><b>${it.name}</b>${badge}
+    <span class="small">${desc}</span></button>`;
+}
 function axes(){
   const m=S.clip;
   S.axes=C.axes.map(axis=>{
-    const ids=axis[m.view],list=ids.map(id=>m.items.find(c=>c.id===id));
-    const s=order.find(state=>list.some(c=>c.state===state));
-    return {...axis,list,s,...coverage(list),count:list.filter(c=>c.state===s).length};
+    const list=axis[m.view].map(id=>m.items.find(c=>c.id===id)).filter(Boolean);
+    const eligible=verdictItems(list);
+    const s=order.find(state=>eligible.some(c=>c.state===state))||'unread';
+    const note=eligible.length?'':list.some(c=>roleOf(c.id)==='reference')?'참고':'그림 확인';
+    return {...axis,list,s,note,...coverage(list),count:eligible.filter(c=>c.state===s).length};
   });
-  $('#secAxes').innerHTML='<h2>4개 축</h2><div class="axes">'+S.axes.map(x=>
-    `<details ${x.s==='flag'?'open':''}><summary><div><h3>${x.label}</h3><p>${x.desc}</p></div>${sig(x.s,x.unread&&x.measured?`${C.states[x.s].label} ${x.count} · 제외 ${x.unread}`:undefined)}${ic('down')}</summary>
-     <div class="items">${x.list.map(c=>`<button type="button" data-item="${c.id}"><b>${C.items[c.id].name}</b>
-       ${sig(c.state,c.v==null?C.states.unread.short:val(c.id,c.v))}
-       <span class="small">${c.v==null?C.states.unread.reasons[c.reason]||C.states.unread.line:C.items[c.id].plain+' · '+(c.error==null?C.result.error_none:'±'+val(c.id,c.error))}</span></button>`).join('')}</div></details>`).join('')+'</div>';
+  $('#secAxes').innerHTML='<h2>4개 축</h2><div class="axes">'+S.axes.map(x=>{
+    const badge=x.note?'<span class="ref">'+x.note+'</span>':sig(x.s,x.unread&&x.measured?`${C.states[x.s].label} ${x.count} · 제외 ${x.unread}`:undefined);
+    return `<details ${x.s==='flag'?'open':''}><summary><div><h3>${x.label}</h3><p>${x.desc}</p></div>${badge}${ic('down')}</summary>
+      <div class="items">${x.list.map(axisRow).join('')}</div></details>`;
+  }).join('')+'</div>';
 }
 $('#secAxes').onclick=e=>{
-  const b=e.target.closest('[data-item]');if(!b)return;
-  const id=b.dataset.item;
-  S.on.guide=true;
-  drawCtl();seek(S.clip.keys[C.items[id].at]);
-  if(innerWidth<900)$('.screen').scrollIntoView({block:'start'});
+  const b=e.target.closest('[data-item]');if(b)jumpEvidence(b.dataset.item);
 };
 function message(){
   const k=C.kakao_cta,f=S.first;
@@ -118,12 +152,13 @@ document.addEventListener('click',async e=>{
   $('#ask').scrollIntoView({block:'center'});
 });
 export function refresh(){
-  S.first=primary(S.clip.items,concern().priority[S.clip.view]);
+  S.first=primary(verdictItems(S.clip.items),concern().priority[S.clip.view]);
   S.coverage=coverage(S.clip.items,concern().priority[S.clip.view]);
   header();summary();link();drawMedia();drawAsk();drawCard();
   historyPanel($('#secLog'),S.clip.view,S.first.id,S.club);
 }
 export function result(){
+  resetTools();answers={};
   const m=S.clip;
   $('#home').textContent=m.demo?'내 스윙으로 해보기':'처음으로';
   S.i=m.keys.I;
@@ -141,14 +176,21 @@ addEventListener('scroll',dockCheck,{passive:true});
 function summary(){
   const {items,view,tempo}=S.clip,priority=concern().priority[view];
   const groups=view==='dtl'?
-    [['플레인·손 궤도','ott','depth'],['자세·척추','bendT','bend','tall','flat'],['엉덩이·균형','deep','ee','rise','hold']]:
-    [['셋업·머리','level','drift','rsa'],['체중·중심','sway','hang','stand'],['임팩트 팔','arm']];
+    [['플레인·손 궤도','ott','depth'],['자세·척추','bendT','tall','flat','knee'],['머리·엉덩이','up','deep','rise']]:
+    [['하체 이동','sway','hang'],['상체 축','rsa'],['참고 기록','drift','level','arm']];
   const cards=groups.map(([label,...ids])=>{
-    const c=primary(items.filter(i=>ids.includes(i.id)),priority);
-    return `<button data-jump="${c.at}"><b>${label}</b>${sig(c.state,c.v==null?'측정 제외':C.items[c.id].name+' '+val(c.id,c.v))}</button>`;
+    const group=items.filter(i=>ids.includes(i.id));
+    const c=primary(verdictItems(group),priority);
+    if(!c){
+      const ref=group.find(i=>i.v!=null)||group[0];
+      if(!ref)return `<button type="button" data-jump="I"><b>${label}</b><span class="ref">미측정</span></button>`;
+      return `<button type="button" data-jump="${ref.at}"><b>${label}</b><span class="ref">참고</span>
+        <span class="refValues">${group.map(i=>C.items[i.id].name+' '+val(i.id,i.v)).join(' · ')}</span></button>`;
+    }
+    return `<button type="button" data-jump="${c.at}"><b>${label}</b>${sig(c.state,c.v==null?'측정 제외':C.items[c.id].name+' '+val(c.id,c.v))}</button>`;
   });
   cards.push(`<button data-jump="T"><b>스윙 템포</b><span class="ratio">${tempo?'◷ '+ratio(tempo)+' : 1':'— 측정 제외'}</span></button>`);
-  const more=items.filter(i=>i.id!==S.first.id&&['flag','borderline'].includes(i.state)),chips=[];
+  const more=verdictItems(items).filter(i=>i.id!==S.first.id&&['flag','borderline'].includes(i.state)),chips=[];
   while(more.length&&chips.length<2){
     const c=primary(more,priority);
     more.splice(more.indexOf(c),1);

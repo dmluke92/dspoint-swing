@@ -165,7 +165,21 @@
       <div class="pos" id="pos"></div>
       <div class="row"><div class="seg" id="speeds" role="group" aria-label="재생 속도"></div><div class="step2"><button type="button" id="bk" aria-label="앞 장면"><svg class="i"><use href="#prev"/></svg></button><button type="button" id="fw" aria-label="뒤 장면"><svg class="i"><use href="#next"/></svg></button></div></div>
       <div class="tog" id="tog"></div>
+      <div class="precision">
+        <div id="jog" role="group" aria-label="가로로 밀어 한 프레임씩 이동"><span>‹ 한 장씩 ›</span></div>
+        <button type="button" id="evidence" aria-pressed="false">근거 보기</button>
+      </div>
       <p class="leg" id="leg"></p>
+      <details id="drawTools">
+        <summary>직접 확인</summary>
+        <div class="toolRow">
+          <button type="button" data-tool="line" aria-pressed="false">직선 1개</button>
+          <button type="button" data-tool="angle" aria-pressed="false">각도 1개</button>
+          <button type="button" data-tool="clear">지우기</button>
+        </div>
+        <p class="small" id="drawHint" aria-live="polite"></p>
+        <p class="small">직접 그은 선 (AI 판정·일지 미반영)</p>
+      </details>
     </div>
   </div>
   <div class="right">

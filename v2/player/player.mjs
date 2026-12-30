@@ -1,5 +1,6 @@
 import {C,S,$,$$,ic,col,tone} from './common.mjs';
 import {body,usable,handPt,cleanPath} from '../engine/geometry.mjs';
+import {viewport,manualPoint,angleDegrees,jogDrag,faceGuides,evidenceLines} from './tools.mjs';
 import {nearest} from '../engine/decision.mjs';
 
 const cv=$('#cv'),cx=cv.getContext('2d'),last=()=>S.clip.frames.length-1;
@@ -12,10 +13,47 @@ function line(x,pts,c,w,dash=[]){
   x.strokeStyle=c;x.lineWidth=w;x.stroke();x.restore();
 }
 
+// 직접 그린 선은 이 플레이어에서만 보관한다. 카드에는 전달하지 않는다.
+let marks={},tool=null,draft=null,evidence=null,selectedId=null;
+function annotation(x,mark,point){
+  const pts=mark.pts.map(point);
+  line(x,pts,'#ffb989',3);
+  x.fillStyle='#ffb989';
+  for(const p of pts){x.beginPath();x.arc(...p,5,0,7);x.fill()}
+  if(pts.length===3){
+    const [u,v]=pts[1];
+    x.font='700 23px sans-serif';
+    x.fillStyle='#070a0de6';x.fillRect(Math.min(460,u+6),Math.max(0,v-36),94,32);
+    x.fillStyle='#ffb989';x.fillText(angleDegrees(mark.pts).toFixed(1)+'°',Math.min(465,u+11),Math.max(24,v-12));
+  }
+}
+function renderEvidence(x,item,frame,point,aspect){
+  const reads=item.evidenceReads||[],labels=[];
+  if(item.id==='stand'){
+    const ankle=frame.p?.[reads[0]?.foot];
+    if(ankle)line(x,[point(ankle),point({...ankle,y:body(frame.p).hip.y})],'#c4b5fd',2,[5,5]);
+    labels.push('그림 확인');
+  }else if(item.state==='unread')labels.push('측정 제외');
+  else reads.forEach((ev,i)=>{
+    if(!ev)return;
+    for(const {kind,pts} of evidenceLines(ev,aspect)){
+      const color=item.id==='arm'?'#94a3b8':i?'#c4b5fd':'#ffdf83';
+      const dash=kind==='rawLine'?[3,7]:kind==='shiftedLine'?[11,5]:[];
+      line(x,pts.map(point),color,i?2:3.5,dash);
+    }
+    const foot=ev.anchor==='front'?'앞발':ev.anchor==='rear'?'뒷발':'';
+    if(foot&&!labels.includes(foot))labels.push(foot);
+    if(ev.limitedByHip&&!labels.includes('골반 제한'))labels.push('골반 제한');
+    if(ev.pairs&&!labels.includes('같은 높이 비교'))labels.push('같은 높이 비교');
+  });
+  if(!reads.some(Boolean)&&item.state!=='unread')labels.push('원본 좌표 없음');
+  x.fillStyle='#070a0de6';x.fillRect(10,638,540,50);
+  x.fillStyle='#fff';x.font='700 24px sans-serif';
+  x.fillText(['근거',C.items[item.id].name,...labels].join(' · '),20,671,514);
+}
 export function pane(x,m,i,ox,scale,o){
   const {frames,keys:k}=m,frame=frames[i],img=frame.image;
-  const h=Math.min(560*img.height/img.width,700),w=h*img.width/img.height;
-  const dx=(560-w)/2,dy=(700-h)/2;
+  const {h,w,dx,dy,point}=viewport(img);
   x.save();x.setTransform(scale,0,0,scale,ox,o.oy||0);
   x.beginPath();x.rect(0,0,560,700);x.clip();
   if(o.photo!==false){
@@ -23,14 +61,14 @@ export function pane(x,m,i,ox,scale,o){
     x.drawImage(img,dx,dy,w,h);
   }
   const a=info(frames[k.A]),current=info(frame);
-  const point=p=>[p.x*h+dx,p.y*h+dy];
-  if(o.photo!==false && o.ghost && m.ghost && a && current){
+  if(!o.evidence && o.photo!==false && o.ghost && m.ghost && a && current){
     x.globalAlpha=.8;
     x.drawImage(m.ghost,dx+h*(current.ank.x-a.ank.x),dy+h*(current.ank.y-a.ank.y),w,h);
     x.globalAlpha=1;
   }
-  if(o.guide&&a){
-    const ref=p=>point({x:p.x+(current?current.ank.x-a.ank.x:0),y:p.y+(current?current.ank.y-a.ank.y:0)});
+  const fixedOnly=o.evidence&&!o.evidence.evidenceReads?.some(Boolean)&&m.demo;
+  if((fixedOnly||(!o.evidence&&o.guide))&&a){
+    const ref=point;
     if(m.view==='dtl'&&m.shaft){
       line(x,m.shaft.map(ref),'#e8c66a',2.5,[10,6]);
       const at=y=>ref({x:m.balance,y});
@@ -47,16 +85,33 @@ export function pane(x,m,i,ox,scale,o){
     let edge=frames[k.A].edge,ex;
     if(m.view==='dtl' && edge && m.items.some(c=>['deep','ee'].includes(c.id)&&c.v!=null))
       ex=a.wr.x>a.hip.x?edge.l:edge.r;
-    if(m.view==='face' && edge && m.items.some(c=>c.id==='sway'&&c.v!=null))
-      ex=info(frames[k.T]).wr.x<a.wr.x?edge.l:edge.r;
+    if(m.view==='face'){
+      const top=info(frames[k.T]),target=top?.wr&&a.wr?(top.wr.x<a.wr.x?1:-1):null;
+      const fixed=faceGuides(frames[k.A],a,target);
+      if(fixed){
+        line(x,fixed.shoulders.map(point),'#e8c66a',2.5,[8,6]);
+        line(x,fixed.wall.map(point),'#c4b5fd',2,[5,5]);
+        line(x,fixed.ears.map(point),'#fff',2,[5,5]);
+        if(current&&frame.p)line(x,[11,12].map(n=>point(frame.p[n])),'#f4f7f9',2.5);
+        if(edge&&m.items.some(c=>c.id==='sway'&&c.v!=null))ex=target>0?edge.l:edge.r;
+      }
+    }
     if(Number.isFinite(ex))line(x,[-.24,.28].map(d=>ref({x:ex,y:a.hip.y+d*a.len})),'#fff',3,[8,7]);
     if(current){
-      const code=i===k.T?'bendT':i===k.I?'bend':null;
-      const mark=m.items.find(c=>c.id===code);
-      line(x,[point(current.hip),point(current.sh)],mark&&mark.v!=null?col(tone[mark.state]):'#f4f7f9',5);
+      const bend=m.view==='dtl'&&i===k.T?m.items.find(c=>c.id==='bendT'):null;
+      line(x,[point(current.hip),point(current.sh)],bend?.v!=null?col(tone[bend.state]):'#f4f7f9',4);
+      if(m.view==='face'&&frame.p){
+        const rsa=m.items.find(c=>c.id==='rsa');
+        if(i===k.T&&rsa&&rsa.state!=='unread')
+          line(x,[current.head,current.hip].map(point),col(tone[rsa.state]),3);
+        const arm=m.items.find(c=>c.id==='arm');
+        if(i===k.I&&arm?.state!=='unread'&&arm?.evidenceReads?.[0]?.pts)
+          line(x,arm.evidenceReads[0].pts.map(point),'#94a3b8',3);
+      }
     }
   }
-  if(o.path){
+  if(o.evidence)renderEvidence(x,o.evidence,frame,point,w/h);
+  if(o.path&&!o.evidence&&a){
     const start=m.tempo?.start??m.pos.A;
     for(const [from,to,color] of [[0,k.T,'sky'],[k.T,k.I,'lime']]){
       const pts=frames.slice(from,Math.min(i,to)+1).filter(f=>f.t>=start&&info(f)).map(f=>{
@@ -77,6 +132,7 @@ export function pane(x,m,i,ox,scale,o){
       x.fillStyle='#fff';x.beginPath();x.arc(...point(handPt(frame)),6,0,7);x.fill();
     }
   }
+  for(const mark of o.manual||[])annotation(x,mark,point);
   if(o.name){
     x.fillStyle='#0a0e12df';x.fillRect(10,10,128,42);
     x.fillStyle='#fff';x.font='700 24px "Pretendard Variable",sans-serif';x.fillText(o.name,22,40);
@@ -86,12 +142,14 @@ export function pane(x,m,i,ox,scale,o){
 export function draw(){
   const m=S.clip,k=m.keys,t=m.frames[S.i].t,two=S.on.compare&&S.other;
   if(cv.width!==1120||cv.height!==(two?700:1400)){cv.width=1120;cv.height=two?700:1400}
+  const options=side=>({...S.on,evidence:side?null:evidence,
+    manual:evidence?[]:[...Object.values(marks),draft].filter(mark=>mark?.side===side)});
   if(two){
     const target=t-m.pos.I+two.pos.I;
     const f=nearest(two.frames,target);
-    pane(cx,m,S.i,0,1,{...S.on,name:'이번'});
-    pane(cx,two,two.frames.indexOf(f),560,1,{...S.on,name:m.demo?'다른 예시':'비교 영상'});
-  }else pane(cx,m,S.i,0,2,S.on);
+    pane(cx,m,S.i,0,1,{...options(0),name:'이번'});
+    pane(cx,two,two.frames.indexOf(f),560,1,{...options(1),name:m.demo?'다른 예시':'비교 영상'});
+  }else pane(cx,m,S.i,0,2,options(0));
   $('#head').style.left=S.i/last()*100+'%';
   const range=$('#range');
   range.value=S.i;
@@ -106,7 +164,19 @@ export function stop(){
   S.playing=false;cancelAnimationFrame(raf);
   $('#playB').innerHTML='<svg><use href="#play"/></svg>';$('#playB').setAttribute('aria-label','재생');
 }
+function setEvidence(item){
+  evidence=item;
+  $('#evidence').setAttribute('aria-pressed',Boolean(item));
+  legend();
+}
+export function showEvidence(id){
+  const item=S.clip.items.find(c=>c.id===id);
+  if(!item)return;
+  stop();selectTool(null);selectedId=id;S.i=S.clip.keys[item.at];setEvidence(item);draw();
+}
 function play(){
+  if(evidence)setEvidence(null);
+  selectTool(null);
   if(S.i>=last())S.i=0;
   S.playing=true;
   $('#playB').innerHTML='<svg><use href="#pause"/></svg>';$('#playB').setAttribute('aria-label','멈춤');
@@ -125,8 +195,60 @@ function play(){
   };
   draw();raf=requestAnimationFrame(step);
 }
-export function seek(i){stop();S.i=Math.max(0,Math.min(last(),i));draw()}
-$('#playB').onclick=cv.onclick=()=>S.playing?stop():play();
+export function seek(i){stop();if(evidence)setEvidence(null);S.i=Math.max(0,Math.min(last(),i));draw()}
+$('#playB').onclick=()=>S.playing?stop():play();
+$('#evidence').onclick=()=>{
+  if(evidence){setEvidence(null);draw()}
+  else {
+    const selected=S.clip.items.find(c=>c.id===selectedId&&S.clip.keys[c.at]===S.i);
+    showEvidence(selected?.id??S.first.id);
+  }
+};
+const jog=$('#jog'),drag=jogDrag(i=>{if(i!==S.i)seek(i)});
+jog.onpointerdown=e=>{
+  if(e.isPrimary===false||e.button!==0)return;
+  stop();jog.setPointerCapture(e.pointerId);drag.start(e,S.i);
+};
+jog.onpointermove=e=>drag.move(e,last());
+jog.onpointerup=jog.onpointercancel=jog.onlostpointercapture=drag.end;
+
+function selectTool(kind){
+  tool=kind;draft=null;
+  $('#drawHint').textContent=kind==='line'?'영상에서 두 점을 차례로 누르세요.':kind==='angle'?'시작점, 꼭짓점, 끝점 순서로 누르세요.':'';
+  $$('#drawTools [aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===tool));
+  cv.classList.toggle('marking',Boolean(tool));
+}
+export function resetTools(){
+  marks={};selectTool(null);evidence=null;selectedId=null;
+  $('#drawTools').open=false;
+  $('#evidence').setAttribute('aria-pressed',false);
+}
+$('#drawTools').onclick=e=>{
+  const kind=e.target.dataset.tool;if(!kind)return;
+  stop();if(evidence)setEvidence(null);
+  if(kind==='clear')marks={};
+  selectTool(kind==='clear'||tool===kind?null:kind);draw();
+};
+$('#drawTools').ontoggle=e=>{
+  if(!e.target.open&&tool){selectTool(null);draw()}
+};
+cv.onclick=e=>{
+  if(!tool)return $('#playB').click();
+  const images=[S.clip.frames[S.i].image];
+  if(S.on.compare&&S.other)images.push(S.other.frames[0].image);
+  const hit=manualPoint(e,cv.getBoundingClientRect(),cv,images);
+  if(!hit)return;
+  const {side,p}=hit;
+  if(!draft||draft.side!==side)draft={side,pts:[]};
+  const prev=draft.pts.at(-1);
+  if(prev&&Math.hypot(p.x-prev.x,p.y-prev.y)<1e-8)return;
+  draft.pts.push(p);
+  if(draft.pts.length===(tool==='angle'?3:2)){
+    if(tool==='angle'&&angleDegrees(draft.pts)==null){draft.pts.pop();return}
+    marks[tool]=draft;selectTool(null);
+  }
+  draw();
+};
 $('#range').oninput=e=>seek(+e.target.value);
 $('#bk').onclick=()=>seek(S.i-1);
 $('#fw').onclick=()=>seek(S.i+1);
@@ -134,8 +256,17 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 
 function legend(){
   const L=C.player.legend,o=S.on,s=(c,t)=>`<span><i style="--c:${c}"></i>${t}</span>`,r=[];
+  if(evidence){
+    const dual=evidence.evidenceReads?.every(Boolean)&&evidence.state!=='unread'&&evidence.id!=='stand';
+    $('#leg').innerHTML=dual?(evidence.id==='arm'?s('#94a3b8','앞팔 참고선'):s('#ffdf83','원본')+s('#c4b5fd','반전'))+
+      (evidence.evidenceReads.some(ev=>ev?.rawLine!=null||ev?.baseline!=null)?'<span>짧은 점선 원선 · 긴 점선 보정선 · 실선 현재</span>':''):
+      S.clip.demo?'<span>예시에는 어드레스 참고선만 표시합니다.</span>':'<span>해당 장면을 직접 확인하세요.</span>';
+    return;
+  }
+  if(o.guide&&S.clip.view==='face'&&S.clip.frames[S.clip.keys.A].p)
+    r.push(s('#e8c66a',L.shoulder),s('#c4b5fd',L.leadWall));
   if(o.path)r.push(s('var(--sky)',L.back+' 손'),s('var(--lime)',L.down+' 손'));
-  if(o.guide||o.ghost)r.push(s('#fff',L.ghost.replace('흰색: ','')));
+  if(o.guide||o.ghost)r.push(s('#fff',L.address));
   if(o.guide&&S.clip.view==='dtl')r.push(s('#e8c66a',S.clip.shaftSource!=='est'?L.shaftBall:L.shaftEst),s('#c4b5fd',L.balance));
   $('#leg').innerHTML=r.join('')+(o.compare?`<span>${C.player.compare_note}</span>`:o.ghost?`<span>${C.player.ghost_note}</span>`:'');
 }
@@ -153,6 +284,8 @@ $('#pos').onclick=e=>{const p=e.target.dataset.p;if(p)seek(S.clip.keys[p])};
 $('#speeds').onclick=e=>{const s=e.target.dataset.s;if(!s)return;S.speed=+s;t0=performance.now();$$('#speeds button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===S.speed))};
 $('#tog').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;const t=b.dataset.t0;if(t==='compare'&&!S.other){stop();$('#second').click();return}
+  if(evidence)setEvidence(null);
+  if(t==='compare')selectTool(null);
   S.on[t]=!S.on[t];
   if(S.on[t]&&['ghost','compare'].includes(t)){stop();S.i=S.clip.keys.I}
   $$('#tog button').forEach(q=>q.setAttribute('aria-pressed',S.on[q.dataset.t0]));legend();draw();

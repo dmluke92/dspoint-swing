@@ -1,5 +1,5 @@
 import {C,$,S,fill,val} from '../player/common.mjs';
-import {CHECKS,ERR} from '../engine/geometry.mjs';
+import {CHECKS,ERR,roleOf} from '../engine/geometry.mjs';
 import {canvas} from '../engine/pose.mjs';
 let pending;
 function connect(){
@@ -31,14 +31,14 @@ export function entryFor(clip,club){
   const scale=Math.min(112/img.width,140/img.height),w=img.width*scale,h=img.height*scale;
   x.drawImage(img,(112-w)/2,(140-h)/2,w,h);
   return {date:Date.now(),view:clip.view,club,thumb:thumb.toDataURL('image/jpeg',.72),
-    tempo:clip.tempo,values:Object.fromEntries(clip.items.map(i=>[i.id,i.v]))};
+    tempo:clip.tempo,ruleVersion:clip.ruleVersion,values:Object.fromEntries(clip.items.filter(i=>roleOf(i.id)!=='guide').map(i=>[i.id,i.v]))};
 }
 
 const day=row=>new Date(row.date).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'});
 export function historyPanel(panel,view,id,filter='all'){
   const j=C.journal;
   const rows=S.log.filter(r=>r.view===view&&(filter==='all'||r.club===filter));
-  const checks=CHECKS[view];
+  const checks=CHECKS[view].filter(i=>roleOf(i.id)!=='guide');
   const check=checks.find(i=>i.id===id)??checks[0];
   id=check.id;
   panel.innerHTML='<h2>'+j.title+'</h2><p class="small">'+C.disclaimers.journal+'</p>';
@@ -48,7 +48,7 @@ export function historyPanel(panel,view,id,filter='all'){
   }
   const select=(name,options,selected)=>'<select aria-label="'+name+'">'+options.map(([key,label])=>
     '<option value="'+key+'" '+(key===selected?'selected':'')+'>'+label+'</option>').join('')+'</select>';
-  panel.insertAdjacentHTML('beforeend',select('촬영 방향',Object.entries(C.views),view)+' '+select('측정 항목',checks.map(c=>[c.id,C.items[c.id].name]),id)+' '+select('클럽',[['all','전체'],...C.clubs.map(c=>[c.id,c.label])],filter));
+  panel.insertAdjacentHTML('beforeend',select('촬영 방향',Object.entries(C.views),view)+' '+select('측정 항목',checks.map(c=>[c.id,C.items[c.id].name+(roleOf(c.id)==='reference'?' (참고)':'')]),id)+' '+select('클럽',[['all','전체'],...C.clubs.map(c=>[c.id,c.label])],filter));
   const [angle,item,clubs]=panel.querySelectorAll('select');
   angle.onchange=()=>historyPanel(panel,angle.value,undefined,filter);
   item.onchange=()=>historyPanel(panel,view,item.value,filter);
@@ -57,7 +57,7 @@ export function historyPanel(panel,view,id,filter='all'){
   const n=v.length,err=ERR[id],base=check.soft;
   if(n>=2){
     const diff=v.at(-1)-v.at(-2);
-    const note=err==null?C.result.error_none:Math.abs(diff)<=err?j.same:fill(diff<0?j.better:j.worse,{diff:val(id,Math.abs(diff))});
+    const note=fill(j.difference,{count:n,diff:val(id,Math.abs(diff))});
     const min=Math.min(...v,base-(err||0))-1,max=Math.max(...v,base+(err||0))+1;
     const X=i=>34+286*i/(n-1),Y=y=>126-100*(y-min)/(max-min);
     const text=(x,y,t,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" fill="var(--soft)" font-size="13">${t}</text>`;
