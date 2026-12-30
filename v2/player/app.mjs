@@ -1,5 +1,5 @@
-import {S,C,$,$$,T,radios,fill,toast,concern,club} from './common.mjs';
-import {analyze,release} from '../engine/analyze.mjs';
+import {S,C,$,$$,T,radios,fill,toast,concern,club,clubGroup} from './common.mjs';
+import {analyze,release,checkAbort,VideoReadError} from '../engine/analyze.mjs';
 import {records,entryFor,historyPanel} from '../storage/journal.mjs';
 import {copy,result,refresh,drawAsk,dockCheck} from './result.mjs';
 import {examples} from './examples.mjs';
@@ -37,6 +37,7 @@ function show(id){
   scrollTo(0,0);dockCheck();
 }
 function discard(){
+  if(S.clip?.previousClub)S.club=S.clip.previousClub;
   cancelDraw();cancelCard();
   release(S.clip);release(S.other);S.clip=S.other=S.previous=null;
   for(const id of ['bcv','card','cv'])$('#'+id).width=$('#'+id).width;
@@ -81,6 +82,90 @@ function chooseSwing(candidates,signal){
     picker.querySelector('button')?.focus();
   });
 }
+async function saveResult(clip,clubId){
+  try{
+    const entry=await entryFor(clip,clubId);
+    if(clip.released)return;
+    S.log=await records('add',entry);
+    S.storageFailed=false;
+    $('#logBadge').textContent=fill(C.start.journal_badge,{count:S.log.length});
+    if(S.clip===clip){
+      const panel=$('#secLog'),filters=panel.querySelectorAll('select');
+      historyPanel(panel,filters[0]?.value||clip.view,filters[1]?.value||S.first.id,filters[2]?.value||clubId);
+    }
+  }catch{
+    if(clip.released)return;
+    S.storageFailed=true;
+    if(S.clip===clip)toast('일지에 저장하지 못했습니다. 결과는 확인할 수 있습니다.');
+  }
+}
+// Retry belongs to this file only. Wait for the first pass to unwind before
+// starting the native decoder, and never time out the swing selection dialog.
+async function analyzeSelection(file,signal){
+  const box=$('#slowAnalysis'),retry=$('#retryVideo'),status=$('#slowMessage');
+  let timer,impact;
+  function hide(){
+    clearTimeout(timer);
+    box.hidden=true;retry.onclick=null;$('#busy').classList.remove('slow');
+  }
+  try{
+    for(const compatible of [false,true]){
+      const attempt=new AbortController();
+      const cancel=()=>attempt.abort();
+      signal.addEventListener('abort',cancel,{once:true});
+      let requested=false;
+      function report(text,n,img){
+        hide();progress(text,n,img);
+        if(!kakao)return;
+        timer=setTimeout(()=>{
+          if(signal.aborted||attempt.signal.aborted)return;
+          box.hidden=false;$('#busy').classList.add('slow');
+          retry.hidden=compatible;
+          status.textContent=compatible
+            ?'계속 멈춰 있으면 분석을 취소하고 카카오톡 메뉴에서 다른 브라우저로 열어 주세요.'
+            :'이 단계가 늦어지고 있습니다. 기다리거나 기기 재생 방식으로 다시 시도하세요.';
+          if(!compatible)retry.onclick=()=>{
+            requested=true;hide();progress('기기 재생 방식으로 전환 중',0);cancel();
+          };
+        },10000);
+      }
+      try{
+        checkAbort(signal);
+        report(compatible?'기기 재생 방식으로 다시 시도 중':'영상을 여는 중',0);
+        const read=()=>analyze(file,report,attempt.signal,S.club,{compatible,swingImpact:impact});
+        let clip=await read();
+        if(clip.needsPick){
+          hide();
+          const chosen=await chooseSwing(clip.candidates,signal);
+          checkAbort(signal);
+          impact=chosen.impact;
+          report('선택한 스윙을 여는 중',0);
+          clip=await read();
+        }
+        if(!requested)return clip;
+        release(clip);
+      }catch(error){
+        checkAbort(signal);
+        if(!requested){
+          if(compatible||!kakao||!(error instanceof VideoReadError))throw error;
+          // Keep the file available until the user retries or cancels.
+          hide();
+          $('#step').textContent='영상 읽기가 멈췄습니다';
+          box.hidden=false;retry.hidden=false;$('#busy').classList.add('slow');
+          status.textContent='같은 영상으로 한 번 더 시도하거나, 취소 후 다른 브라우저에서 열어 주세요.';
+          await new Promise(resolve=>{
+            retry.onclick=resolve;
+            signal.addEventListener('abort',resolve,{once:true});
+          });
+          checkAbort(signal);
+        }
+      }finally{
+        signal.removeEventListener('abort',cancel);hide();
+      }
+    }
+  }finally{hide()}
+}
+
 async function run(file,second=false,autoCompare=false){
   if(job)return;
   const task=job=new AbortController(),signal=task.signal;
@@ -91,18 +176,12 @@ async function run(file,second=false,autoCompare=false){
   if(second)cancelDraw();
   $('#bcv').width=$('#bcv').width;
   show('busy');progress(file?'영상을 여는 중':'예시를 여는 중',0);
-  const awake=navigator.wakeLock?.request('screen').catch(()=>null);
+  let awake;
   try{
+    try{awake=navigator.wakeLock?.request?.('screen')?.catch(()=>null)}catch{/* optional on WebViews */}
     await prev;
-    signal.throwIfAborted();
-    let [clip,other]=file?[await analyze(file,progress,signal,S.club),null]:await examples(progress,signal);
-    if(clip.needsPick){
-      const chosen=await chooseSwing(clip.candidates,signal);
-      signal.throwIfAborted();
-      clip=null;
-      progress('선택한 스윙을 여는 중',0);
-      clip=await analyze(file,progress,signal,S.club,{swingImpact:chosen.impact});
-    }
+    checkAbort(signal);
+    const [clip,other]=file?[await analyzeSelection(file,signal),null]:await examples(progress,signal);
     file=null;
     if(signal.aborted){release(clip);release(other);return}
     if(second){
@@ -111,20 +190,14 @@ async function run(file,second=false,autoCompare=false){
       S.on.compare=true;show('result');drawCtl();seek(S.clip.keys.I);return;
     }
     discard();
-    if(clip.demo)S.club='driver';
-    S.clip=clip;S.other=other;S.previous=other?.tempo||S.log.findLast(r=>r.view===clip.view&&r.club===S.club&&r.ruleVersion===RULE_VERSION)?.tempo;
+    if(clip.demo){clip.previousClub=S.club;S.club='driver'}
+    S.clip=clip;S.other=other;S.previous=other?.tempo||S.log.slice().reverse().find(r=>r.view===clip.view&&clubGroup(r.club)===S.club&&r.ruleVersion===RULE_VERSION)?.tempo;
     S.on={guide:true,path:true,ghost:false,compare:Boolean(autoCompare&&other)};S.speed=.25;
     S.photo=$('#photo').checked=false;
-    if(!clip.demo){
-      try{
-        const entry=await entryFor(clip,S.club);
-        signal.throwIfAborted();
-        S.log=await records('add',entry);
-      }
-      catch{if(signal.aborted)return;S.storageFailed=true;toast('일지에 저장하지 못했습니다. 결과는 확인할 수 있습니다.')}
-    }
-    if(signal.aborted)return;
+    checkAbort(signal);
     show('result');result();
+    // A blocked WebView database must never hold the analysis screen open.
+    if(!clip.demo)void saveResult(clip,S.club);
   }catch(e){
     if(signal.aborted)return;
     const msg=/[가-힣]/.test(e.message)?e.message:'이 영상을 읽지 못했습니다. 다른 MP4 영상을 선택하세요.';
@@ -178,7 +251,16 @@ $('#shoot').onclick=()=>{
   show('cam');
   camera(run,msg=>home(msg||'카메라를 열 수 없습니다. 권한을 확인하거나 영상을 선택하세요.'));
 };
-$('#copyLink').onclick=async()=>toast(await copy(location.href)?C.start.inapp.copied:C.kakao_cta.copy_failed);
+const kakao=/KAKAOTALK/i.test(navigator.userAgent);
+$('#copyLink').onclick=async()=>{
+  if(await copy(location.href))toast(C.start.inapp.copied);
+  else {
+    const link=$('#inappUrl')||document.createElement('input');
+    link.id='inappUrl';link.readOnly=true;link.value=location.href;link.setAttribute('aria-label','스윙랩 주소');
+    link.style.cssText='width:100%;min-width:0;font-size:16px';
+    $('#inapp').append(link);link.focus();link.select();toast('주소를 길게 눌러 복사하세요.');
+  }
+};
 $('#inapp').hidden=!/KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(/i.test(navigator.userAgent);
 $('#toLog').onclick=()=>{
   historyPanel($('#history'),S.log.at(-1)?.view||'dtl');
@@ -191,5 +273,13 @@ $$('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));
 $('#chIg').href=C.contents.instagram.url;
 $('#chYt').href=C.contents.yt_channel.url;
 $('#chBlog').href=C.contents.blog_home.url;
-try{S.log=await records()}catch{S.storageFailed=true}
+if(kakao){
+  $('#inapp b').textContent='카카오톡에서 분석이 멈추면';
+  $('#inapp span').textContent=/iPhone|iPad|iPod/i.test(navigator.userAgent)
+    ?'상단 주소나 공유 메뉴에서 Safari로 열고 영상을 다시 선택하세요.'
+    :'오른쪽 아래 ⋮ → 다른 브라우저로 열기에서 Chrome을 선택하세요.';
+}
 start();
+if(document.documentElement){document.documentElement.dataset.swingReady='1';$('#bootHelp').hidden=true}
+try{S.log=await records();if(!S.clip)$('#logBadge').textContent=fill(C.start.journal_badge,{count:S.log.length})}
+catch{S.storageFailed=true}

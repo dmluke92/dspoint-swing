@@ -6,8 +6,10 @@ export const ic=n=>`<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`
 export const sig=(s,t)=>`<span class="sig ${s}"><svg aria-hidden="true"><use href="#s-${s}"/></svg>${t??C.states[s].label}</span>`;
 export const CSS=getComputedStyle(document.documentElement),col=n=>CSS.getPropertyValue('--'+n).trim();
 
-export const S={concern:'all',club:'iron',place:null,ratio:'story',photo:false,i:0,speed:.25,playing:false,on:{guide:true,path:true,ghost:false,compare:false}};
+export const S={concern:'all',club:'iron_wedge',place:null,ratio:'story',photo:false,i:0,speed:.25,playing:false,on:{guide:true,path:true,ghost:false,compare:false}};
 export const concern=()=>C.concerns.find(c=>c.id===S.concern);
+// 기존 기록은 일지 필터와 템포 비교에서만 묶는다.
+export const clubGroup=id=>id==='iron'||id==='wedge'?'iron_wedge':id;
 export const club=()=>C.clubs.find(c=>c.id===S.club);
 export const val=(id,n)=>Number.isFinite(n)?Number(n.toFixed(1))+C.items[id].unit:'—';
 export const ratio=t=>t?(t.back/t.down).toFixed(1):'—';

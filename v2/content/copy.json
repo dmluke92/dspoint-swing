@@ -52,14 +52,9 @@
       "note": "백스윙에서 상체 중심이 뒤로 조금 옮겨 가는 것은 자연스러울 수 있습니다."
     },
     {
-      "id": "iron",
-      "label": "아이언",
-      "note": "바닥의 공은 공이 먼저 맞고 헤드가 그다음에 가장 낮아집니다."
-    },
-    {
-      "id": "wedge",
-      "label": "웨지",
-      "note": "짧은 샷일수록 스윙 중심의 움직임이 작습니다. 풀스윙 영상만 분석합니다."
+      "id": "iron_wedge",
+      "label": "아이언·웨지",
+      "note": "풀스윙 영상만 분석합니다."
     }
   ],
   "concerns": [
@@ -102,7 +97,7 @@
       "id": "fat_thin",
       "label": "아이언 뒤땅·탑볼",
       "short": "뒤땅·탑볼",
-      "club_default": "iron",
+      "club_default": "iron_wedge",
       "view_first": "face",
       "view_note": "정면(가슴 앞) 영상을 먼저 권합니다.",
       "principle": "스윙의 최저점이 공보다 뒤에 있으면 뒤땅과 탑볼이 번갈아 나올 수 있습니다.",
@@ -205,7 +200,7 @@
       "id": "all",
       "label": "전체 점검",
       "short": "전체 점검",
-      "club_default": "iron",
+      "club_default": "iron_wedge",
       "view_first": "any",
       "view_note": "정면(가슴 앞) 또는 후방(공과 타깃 선 뒤) 중 하나를 고릅니다.",
       "principle": "핵심 판정 항목에서 먼저 확인할 장면을 고릅니다.",

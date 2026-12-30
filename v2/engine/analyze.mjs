@@ -1,6 +1,8 @@
-import {Input, BlobSource, ALL_FORMATS, CanvasSink} from '../assets/mediabunny.mjs';
+// Defer WebCodecs dependencies so an older WebView can still use native video.
+const media=()=>import('../assets/mediabunny.mjs');
 import {SKEW,handPt,body,findSwings,preferredSwing,findPositions,findDownswing,findView,plausible,usable,median,measure,findBalls,leaveTime} from './geometry.mjs';
 import {RULE_VERSION,takeaway,tempo,nearest,consensus,agrees} from './decision.mjs';
+import {pixels,scan,topReading,headReading} from './club.mjs';
 import {reader,model,canvas} from './pose.mjs';
 import {registerClip,releaseClip,appendPreview,setGhost,reserveWorkspace,trackDecoder,objectUrl,revokeUrl} from '../player/cache.mjs';
 
@@ -111,37 +113,52 @@ function cropBox(samples,aspect){
 }
 
 class DecodeError extends Error {}
+export class VideoReadError extends Error {}
 
-async function* decode(track,height,times,from,to){
+async function* decode(track,height,times,signal,from,to){
   const finish=trackDecoder();
   let last;
   try{
+    const {CanvasSink}=await media();
     const sink=new CanvasSink(track,{height,poolSize:1});
-    for await(const frame of times?sink.canvasesAtTimestamps(times):sink.canvases(from,to)){
-      if(frame)last=frame.canvas;
-      yield frame;
-    }
-  }catch(cause){throw new DecodeError('decode',{cause})}
+    const stream=(times?sink.canvasesAtTimestamps(times):sink.canvases(from,to))[Symbol.asyncIterator]();
+    try{
+      for(;;){
+        const {value:frame,done}=await bounded(stream.next(),12000,signal);
+        if(done)break;
+        if(frame)last=frame.canvas;
+        yield frame;
+      }
+    }finally{stream.return?.().catch(()=>{})}
+  }catch(cause){checkAbort(signal);throw new DecodeError('decode',{cause})}
   finally{if(last)last.width=0;finish()}
 }
 
-function waitEvent(video,event,signal,ready=()=>true){
+export function checkAbort(signal){
+  if(signal?.aborted)throw signal.reason??new DOMException('Aborted','AbortError');
+}
+function waitEvent(video,event,signal,ready=()=>true,begin){
   return new Promise((resolve,reject)=>{
-    signal?.throwIfAborted();
-    const timer=setTimeout(fail,20000);
+    checkAbort(signal);
+    // 일부 내장 브라우저는 loadeddata를 생략하고 canplay만 보낸다.
+    const poll=(event==='loadeddata'||event==='seeked')?setInterval(()=>{
+      if(video.readyState>=2&&video.videoWidth&&!video.seeking)check();
+    },100):null;
+    const timer=setTimeout(fail,15000);
     function finish(error){
-      clearTimeout(timer);
+      clearInterval(poll);clearTimeout(timer);
       video.removeEventListener(event,check);
       video.removeEventListener('error',fail);
       signal?.removeEventListener('abort',abort);
       if(error)reject(error);else resolve();
     }
     function check(){if(ready())finish()}
-    function fail(){finish(Error('영상을 열 수 없습니다. MP4 영상을 선택하세요.'))}
+    function fail(){finish(new VideoReadError('영상 읽기가 중단됐습니다. 기기에서 재생되는 MP4 영상인지 확인해 주세요.'))}
     function abort(){finish(signal.reason)}
     video.addEventListener(event,check);
     video.addEventListener('error',fail);
     signal?.addEventListener('abort',abort,{once:true});
+    try{begin()}catch{fail()}
   });
 }
 
@@ -163,24 +180,23 @@ async function* sample(video,height,times,signal){
   const ctx=image.getContext('2d',{willReadFrequently:true});
   const finish=trackDecoder();
   try{
+    let missedPaints=0;
     for(const t of times){
-      signal?.throwIfAborted();
-      const seeked=waitEvent(video,'seeked',signal);
+      checkAbort(signal);
       let id,timer;
       const painted=new Promise(resolve=>{
-        if(!video.requestVideoFrameCallback)return resolve(null);
+        if(!video.requestVideoFrameCallback||missedPaints>=2)return resolve(null);
         id=video.requestVideoFrameCallback((_,meta)=>{
-          id=null;clearTimeout(timer);resolve(meta.mediaTime);
+          missedPaints=0;id=null;clearTimeout(timer);resolve(meta.mediaTime);
         });
-        timer=setTimeout(()=>resolve(null),180);
+        timer=setTimeout(()=>{missedPaints++;resolve(null)},180);
       });
       let mediaTime;
       try{
-        video.currentTime=t;
-        await seeked;
-        if(!video.requestVideoFrameCallback)await new Promise(r=>setTimeout(r,40));
+        await waitEvent(video,'seeked',signal,()=>!video.seeking&&Math.abs(video.currentTime-t)<.12,()=>{video.currentTime=t});
+        if(!video.requestVideoFrameCallback||missedPaints>=2)await new Promise(r=>setTimeout(r,40));
         mediaTime=await painted;
-        signal?.throwIfAborted();
+        checkAbort(signal);
       }finally{
         clearTimeout(timer);
         if(id!=null)video.cancelVideoFrameCallback?.(id);
@@ -191,32 +207,42 @@ async function* sample(video,height,times,signal){
   }finally{image.width=0;finish()}
 }
 
+async function bounded(promise,ms,signal){
+  let timer;
+  try{return await raceAbort(Promise.race([promise,new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(new DecodeError('영상 준비 시간이 초과됐습니다.')),ms);
+  })]),signal)}finally{clearTimeout(timer)}
+}
+
 export async function analyze(file,progress=()=>{},signal,club='iron',options={}){
-  if(globalThis.VideoDecoder){
-    const input=new Input({source:new BlobSource(file),formats:ALL_FORMATS});
+  if(globalThis.VideoDecoder&&!options.compatible){
+    let input;
     try{
       let track,duration;
       try{
-        track=await input.getPrimaryVideoTrack();
-        if(track&&await track.canDecode())duration=await input.computeDuration();
+        const {Input,BlobSource,ALL_FORMATS}=await bounded(media(),8000,signal);
+        input=new Input({source:new BlobSource(file),formats:ALL_FORMATS});
+        track=await bounded(input.getPrimaryVideoTrack(),8000,signal);
+        if(track&&await bounded(track.canDecode(),8000,signal))duration=await bounded(input.computeDuration(),8000,signal);
       }catch{ /* 컨테이너 판독 실패 시 브라우저 디코더로 재시도 */ }
       if(Number.isFinite(duration)){
         try{return await processSwing(track,null,duration,progress,signal,club,options)}
         catch(e){if(!(e instanceof DecodeError))throw e}
       }
-    }finally{input.dispose()}
+    }finally{input?.dispose()}
   }
-  signal?.throwIfAborted();
-  const video=Object.assign(document.createElement('video'),{muted:true,playsInline:true,preload:'auto',hidden:true});
+  checkAbort(signal);
+  const video=Object.assign(document.createElement('video'),{muted:true,defaultMuted:true,playsInline:true,preload:'auto'});
+  video.setAttribute('webkit-playsinline','');
+  video.setAttribute('aria-hidden','true');
+  video.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+  progress('기기 재생 방식으로 영상 여는 중',.01);
   const url=objectUrl(file);
   try{
-    const loaded=waitEvent(video,'loadeddata',signal);
-    video.src=url;
-    await loaded;
+    document.body.append(video);
+    await waitEvent(video,'loadeddata',signal,undefined,()=>{video.src=url;video.load()});
     if(!Number.isFinite(video.duration)){
-      const changed=waitEvent(video,'durationchange',signal,()=>Number.isFinite(video.duration));
-      video.currentTime=1e7;
-      await changed;
+      await waitEvent(video,'durationchange',signal,()=>Number.isFinite(video.duration),()=>{video.currentTime=1e7});
     }
     return await processSwing(null,video,video.duration,progress,signal,club,options);
   }finally{
@@ -232,7 +258,7 @@ async function picker(swings,recommended,all,source,signal){
   const image=canvas(140,175),x=image.getContext('2d'),candidates=[];
   try{
     for await(const f of source){
-      signal?.throwIfAborted();
+      checkAbort(signal);
       if(!f)throw new DecodeError();
       const idx=candidates.length,s=swings[idx],src=f.canvas;
       const z=Math.min(140/src.width,175/src.height);
@@ -246,11 +272,27 @@ async function picker(swings,recommended,all,source,signal){
 }
 
 // 재생용 JPEG만 크기를 줄인다. 판독에는 이 이미지를 사용하지 않는다.
-async function preview(image,remaining){
+async function frameJpeg(src,encoder,signal){
+  if(!encoder.sync){
+    try{
+      const blob=await bounded(new Promise(resolve=>src.toBlob(resolve,'image/jpeg',.78)),3500,signal);
+      if(blob)return blob;
+    }catch{checkAbort(signal)}
+    // WebView can omit the toBlob callback. Switch once for the remaining frames.
+    encoder.sync=true;
+  }
+  const encoded=src.toDataURL('image/jpeg',.78);
+  if(!encoded.startsWith('data:image/jpeg;base64,'))throw Error('장면 저장에 실패했습니다.');
+  const bytes=atob(encoded.slice(encoded.indexOf(',')+1));
+  const data=new Uint8Array(bytes.length);
+  for(let i=0;i<data.length;i++)data[i]=bytes.charCodeAt(i);
+  return new Blob([data],{type:'image/jpeg'});
+}
+async function preview(image,remaining,encoder,signal){
   let src=image;
   try{
     for(;;){
-      const blob=await new Promise(resolve=>src.toBlob(resolve,'image/jpeg',.78));
+      const blob=await frameJpeg(src,encoder,signal);
       if(!blob)throw Error('장면 저장에 실패했습니다.');
       if(blob.size<=remaining)return {blob,previewWidth:src.width,previewHeight:src.height};
       if(src.width<64||src.height<64)throw Error('영상이 너무 큽니다. 한 스윙만 남겨 주세요.');
@@ -264,33 +306,36 @@ async function preview(image,remaining){
 async function processSwing(track,video,duration,progress,signal,club='iron',options={}){
   const displayHeight=track?.displayHeight??video.videoHeight;
   const aspect=(track?.displayWidth??video.videoWidth)/displayHeight;
-  const frames=[],clip={frames};
+  const frames=[],clip={frames},encoder={sync:!!options.compatible};
   let done=false,read,image,unreserve;
   const update=async (message,n,image)=>{
-    signal?.throwIfAborted();
+    checkAbort(signal);
     progress(message,n,image);
     await new Promise(r=>setTimeout(r,0));
   };
   try{
     if(!Number.isFinite(duration)||duration>30||duration<.7)throw Error('어드레스부터 피니시까지 30초 이내 영상을 선택하세요. 사진 앱에서 스윙 한 번만 남기고 자른 뒤 다시 올려 주세요.');
-    if(video)await raceAbort(video.play(),signal).then(()=>video.pause(),()=>{});
-    signal?.throwIfAborted();
+    if(video){
+      try{await bounded(video.play(),1200,signal)}catch{/* 사용자 동작이 필요한 WebView도 일시 정지 상태에서 탐색 가능 */}
+      finally{video.pause()}
+    }
+    checkAbort(signal);
     await update('자세 인식 준비 중',.01);
-    signal?.throwIfAborted();
+    checkAbort(signal);
     // 모델 로딩은 작업 공간 예약·클립 등록 전에 수행해 로딩 중 취소해도 예약이 남지 않게 한다.
     const landmarker=await raceAbort(model(),signal);
-    signal?.throwIfAborted();
+    checkAbort(signal);
     // 8개 슬롯: 소스·크롭·Pose·보조 캔버스 및 픽셀 배열. 나머지는 공용 풀에 남긴다.
     unreserve=reserveWorkspace(24*1024*1024,8);
     registerClip(clip);
     read=reader(landmarker);
-    signal?.throwIfAborted();
+    checkAbort(signal);
     const coarseHeight=Math.min(540,Math.round(760/aspect));
     const all=[];
     // WebCodecs가 되돌려 준 실제 표시 시각을 사용한다. 이전 seek 화면을 읽지 않는다.
     const times=Array.from({length:Math.ceil(duration*10)},(_,i)=>i/10);
-    for await(const frame of track?decode(track,coarseHeight,times):sample(video,coarseHeight,times,signal)){
-      signal?.throwIfAborted();
+    for await(const frame of track?decode(track,coarseHeight,times,signal):sample(video,coarseHeight,times,signal)){
+      checkAbort(signal);
       if(!frame||frame.timestamp===all.at(-1)?.t)continue;
       all.push(read(frame.canvas,frame.timestamp));
       if(all.length%3===1)await update('풀스윙 찾는 중',.04+.36*frame.timestamp/duration,frame.canvas);
@@ -298,7 +343,7 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
     const swings=findSwings(all),recommended=preferredSwing(swings)??swings[0];
     if(options.swingImpact==null&&options.swingIndex==null&&swings.length>=2){
       const times=swings.map(s=>s.impact);
-      return await picker(swings,recommended,all,track?decode(track,coarseHeight,times):sample(video,coarseHeight,times,signal),signal);
+      return await picker(swings,recommended,all,track?decode(track,coarseHeight,times,signal):sample(video,coarseHeight,times,signal),signal);
     }
     const pickByImpact=()=>{
       if(!swings.length)return null;
@@ -316,7 +361,7 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
     around.length=all.length=0;
     const fineHeight=Math.min(displayHeight,Math.round(800/Math.max(1,aspect)));
     const step=Math.max(1/30,(to-from)/240);
-    const fine=track?decode(track,fineHeight,null,from,to):
+    const fine=track?decode(track,fineHeight,null,signal,from,to):
       sample(video,fineHeight,Array.from({length:Math.ceil((to-from)/step)},(_,i)=>from+i*step),signal);
     // 한 스윙만 보관한다. 고속 영상도 프레임을 건너뛰지 않도록 메모리 상한을 둔다.
     const height=Math.min(600,Math.round(820/box.w*box.h)),width=Math.round(height*box.w/box.h);
@@ -328,23 +373,24 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
       return image;
     }
     // 하나의 크롭만 재사용한다. 원본 표시 시각(폴백은 동일 seek 인자)을 다시 읽는다.
-    async function* originals(list){
+    async function* originals(list,checkingClub=true){
       const times=list.map(f=>track?f.t+1e-6:f.seek);
       let i=0;
-      for await(const src of track?decode(track,fineHeight,times):sample(video,fineHeight,times,signal)){
-        signal?.throwIfAborted();
+      for await(const src of track?decode(track,fineHeight,times,signal):sample(video,fineHeight,times,signal)){
+        checkAbort(signal);
         const f=list[i++];
         if(!src||!f)throw new DecodeError('장면 시각이 일치하지 않습니다.');
         const strict=track||(f.exact&&src.exact);
         if(strict?Math.abs(src.timestamp-f.t)>.001:(src.seek!==f.seek||Math.abs(src.timestamp-f.t)>.05))
           throw new DecodeError('장면 시각이 일치하지 않습니다.');
+        if(checkingClub&&i%6===0)await update('클럽 움직임 확인 중',.81);
         yield [f,crop(src)];
       }
       if(i!==list.length)throw new DecodeError('장면이 누락되었습니다.');
     }
     let remaining=16*1024*1024,seenExact=false;
     for await(const f of fine){
-      signal?.throwIfAborted();
+      checkAbort(signal);
       if(!track){
         if(f.exact)seenExact=true;
         const prev=frames.at(-1);
@@ -352,8 +398,8 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
       }
       if(frames.length>=300)throw Error('슬로모션 등 장면 수가 너무 많은 영상입니다. 일반 속도(30~60프레임) 영상으로 다시 선택해 주세요.');
       const raw=read(crop(f),f.timestamp);
-      const encoded=await preview(image,remaining/(300-frames.length));
-      signal?.throwIfAborted();
+      const encoded=await preview(image,remaining/(300-frames.length),encoder,signal);
+      checkAbort(signal);
       remaining-=encoded.blob.size;
       appendPreview(clip,{...raw,...encoded,width,height,seek:f.seek,exact:f.exact!==false});
       if(frames.length%3===1)await update('손과 몸의 움직임 확인 중',.41+.4*(f.timestamp-from)/(to-from),image);
@@ -368,6 +414,7 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
     if(pos.A==null)throw Error('어드레스 정지 장면이 보이지 않습니다. 치기 전 1초 이상 멈춘 일반 속도 영상을 선택해 주세요.');
     const start=takeaway(frames,pos);
     const view0=findView(nearest(good,start??pos.A).p);
+    await update('클럽 움직임 확인 중',.81);
     const visual=view0!=='slant'?await clubStart(frames,pos,view0,start,originals):null;
     const finalStart=visual!=null?Math.min(visual,start??pos.A):start;
     const hit=await contact(frames,pos,nearest(good,pos.A),originals);
@@ -387,13 +434,27 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
     const tD=findDownswing(frames,pos,bClean,bHeight);
     const down=tD==null?null:nearest(good,tD);
     const verify=frames.filter(s=>(s.t>=pos.F&&s.t<=pos.F+.6)||(view==='dtl'&&s.t>=pos.A&&s.t<=pos.I)),reflected=[];
-    const wanted=new Set([...Object.values(original),...verify,down]);
+    const clubRows=[];
+    let background=null;
+    const nearby=view==='face'?frames.filter(f=>Math.abs(f.t-pos.T)<.077&&usable(f)):[];
+    const wanted=new Set([...Object.values(original),...verify,down,...nearby]);
     const ordered=frames.filter(f=>wanted.has(f));
     let count=0;
-    for await(const [f,raw] of originals(ordered)){
+    for await(const [f,raw] of originals(ordered,false)){
       if(f===original.A){
         setGhost(clip,read(raw,f.t,false,true).ghost);
         if(view==='dtl')Object.assign(clip,guides({...f,image:raw},hit,club));
+      }
+      if(f===original.A)background=pixels(raw);
+      if(view==='face'?nearby.includes(f):background&&f.t>pos.A&&f.t<=pos.I&&usable(f)){
+        const img=pixels(raw);
+        const ray=background&&scan(img,f,view==='face',background);
+        if(ray){
+          // Without media timestamps, seeks may produce the same decoded frame twice.
+          let sample=0;
+          for(let j=0;j<img.data.length;j+=124)sample=(Math.imul(sample,31)+img.data[j]+img.data[j+1]+img.data[j+2])|0;
+          if(!clubRows.slice(-2).some(q=>q.sample===sample))clubRows.push({...ray,i:frames.indexOf(f),sample});
+        }
       }
       const flipped=read(raw,f.t,true);
       for(const k of 'ABTIF')if(original[k]===f)mirror[k]=flipped;
@@ -404,8 +465,12 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
       if(++count%4===1)await update('좌우 반전 교차 확인 중',.82+.17*count/ordered.length,raw);
     }
     keys.D??=null;pos.D??=null;
-    signal?.throwIfAborted();
+    checkAbort(signal);
     const reliable=Object.fromEntries(Object.keys(original).map(k=>[k,agrees(original[k],mirror[k])]));
+    background=null;
+    clip.clubReference=reliable.A?clip.shaftSource:null;
+    clip.clubTrace=view==='face'?{top:reliable.T?topReading(clubRows,keys.T):null}:
+      headReading(clubRows,frames,keys,clip.shaft,clip.clubReference);
     const first=measure(view,original,frames);
     const second=mirror.A.p&&mirror.T.p&&mirror.I.p?measure(view,mirror,reflected):{};
     const items=consensus(view,[first,second]);

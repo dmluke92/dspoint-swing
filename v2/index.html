@@ -95,7 +95,7 @@
       </button>
       <button type="button" class="opt-bar" id="optBtn" aria-expanded="false" aria-controls="optPanel">
         <svg class="i" aria-hidden="true"><use href="#sliders"/></svg>
-        <span id="optSummary">전체 점검 · 아이언</span>
+        <span id="optSummary">전체 점검 · 아이언·웨지</span>
         <svg class="i opt-chev" aria-hidden="true"><use href="#down"/></svg>
       </button>
       <div class="opt-panel" id="optPanel" hidden>
@@ -151,6 +151,10 @@
   <p id="step" role="status"></p>
   <div class="steps" id="steps"><i></i><i></i><i></i></div>
   <div id="swingPick" hidden aria-label="분석할 스윙 선택"></div>
+  <div id="slowAnalysis" hidden>
+    <p class="small" role="status" id="slowMessage"></p>
+    <button class="btn" type="button" id="retryVideo">같은 영상으로 다시 시도</button>
+  </div>
   <button class="txt" id="cancel" type="button">분석 취소</button>
 </section>
 
@@ -178,6 +182,7 @@
           <button type="button" data-tool="clear">지우기</button>
         </div>
         <p class="small" id="drawHint" aria-live="polite"></p>
+        <button id="finishClub" class="txt" type="button" hidden>직접 표시 끝내기</button>
         <p class="small">직접 그은 선 (AI 판정·일지 미반영)</p>
       </details>
     </div>
@@ -189,6 +194,7 @@
     <div class="body">
       <section class="sec w" id="secLink"></section>
       <section class="sec w" id="secSummary"></section>
+      <section class="sec w" id="clubReport" aria-live="polite" hidden></section>
       <details id="secDetails" class="sec w detailsBox">
         <summary>상세 수치 · 템포 · 4개 축 모두 보기</summary>
         <div class="detailsInner">
@@ -218,6 +224,16 @@
 </main>
 <div id="toast" role="status"></div>
 <dialog id="journal"><button type="button" class="txt" id="closeLog">닫기</button><div id="history"></div></dialog>
+<aside id="bootHelp" role="alert" hidden style="position:fixed;z-index:100;inset:auto 12px 15px;background:#19252c;color:white;padding:16px;border-radius:14px">스윙랩 준비가 늦어지고 있습니다. 카카오톡 메뉴에서 다른 브라우저로 열거나, 아래 주소를 복사해 Safari 또는 Chrome에 붙여 넣으세요.
+<input aria-label="스윙랩 주소" readonly style="display:block;width:100%;margin-top:10px;font-size:16px"></aside>
+<script>
+if(/KAKAOTALK/i.test(navigator.userAgent))setTimeout(function(){
+  var help=document.getElementById('bootHelp');
+  if(!document.documentElement.dataset.swingReady){
+    help.hidden=false;help.querySelector('input').value=location.href;
+  }
+},12000);
+</script>
 <script type="module" src="./player/app.mjs"></script>
 <dialog id="cardModal"><form method="dialog"><button class="txt">닫기</button></form><p>이미지를 길게 눌러 사진첩에 저장하세요.</p><img alt="스윙 분석 공유 카드"></dialog>
 </body></html>

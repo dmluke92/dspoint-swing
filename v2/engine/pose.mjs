@@ -2,7 +2,20 @@ import {body,median} from './geometry.mjs';
 
 let pending;
 export function model(){
-  return pending??=load().catch(e=>{pending=null;throw Error('AI 분석 파일을 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',{cause:e})});
+  if(pending)return pending;
+  const request=load();
+  let timer;
+  const limit=new Promise((_,reject)=>{
+    timer=setTimeout(()=>{
+      reject(Error('자세 인식 준비 시간이 초과됐습니다.'));
+      request.then(detector=>detector.close?.(),()=>{});
+    },60000);
+  });
+  pending=Promise.race([request,limit]).catch(e=>{
+    pending=null;
+    throw Error('AI 분석 파일을 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.',{cause:e});
+  }).finally(()=>clearTimeout(timer));
+  return pending;
 }
 async function load(){
   const {FilesetResolver,PoseLandmarker}=await import('../assets/vision/vision_bundle.mjs');

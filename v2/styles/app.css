@@ -50,7 +50,7 @@ legend{font-weight:700;font-size:.9375rem;margin-bottom:8px;color:var(--soft)}
 .sel-wrap select option{background:var(--s1);color:var(--ink);font-weight:600}
 .sel-wrap svg{position:absolute;right:14px;pointer-events:none;color:var(--soft)}
 .sel-wrap.on svg{color:var(--bg)}
-.clubs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.clubs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .clubs .pick span{justify-content:center;min-height:44px;padding:4px}
 
 /* 시작: A+B 결합안 (원스크린 뼈대 + 미드나잇 투어 색감) */
@@ -503,3 +503,14 @@ dialog::backdrop{background:#000a}
 .disclaimerMore{margin-top:6px;border-top:1px solid var(--line)}
 .disclaimerMore>summary{cursor:pointer;color:var(--soft);font-size:.875rem;font-weight:600;padding:10px 0}
 .disclaimerMore p+p{margin-top:8px}
+#clubReport .trace-kicker{font-size:.82rem;color:var(--lime);font-weight:700;margin-bottom:8px}
+#clubReport h3{font-size:1.1rem;margin-bottom:6px}
+.trace-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.trace-actions button{min-height:44px;border-radius:10px;border:1px solid var(--line2);padding:6px 12px;font-size:.875rem}
+.trace-actions button:first-child{background:var(--s3);color:var(--lime)}
+
+#slowAnalysis{align-self:center;width:min(100%,360px);text-align:center}
+#slowAnalysis p{margin:0 0 10px}
+#busy.slow{gap:12px;min-height:100svh;height:auto}
+#busy.slow canvas{max-height:32svh}
+#busy.slow #step{font-size:1.25rem}

@@ -2,6 +2,7 @@ import {ensureFrame,peekFrame,warmFrames} from './cache.mjs';
 import {C,S,$,$$,ic,col,tone,toast} from './common.mjs';
 import {body,usable,handPt,cleanPath} from '../engine/geometry.mjs';
 import {viewport,manualPoint,angleDegrees,jogDrag,faceGuides,evidenceLines} from './tools.mjs';
+import {tracePanel,paintClub,markClub} from './club.mjs';
 import {nearest} from '../engine/decision.mjs';
 
 const cv=$('#cv'),cx=cv.getContext('2d'),last=()=>S.clip.frames.length-1;
@@ -144,6 +145,7 @@ export function pane(x,m,i,ox,scale,o){
       x.fillStyle='#fff';x.beginPath();x.arc(...point(handPt(frame)),6,0,7);x.fill();
     }
   }
+  if(o.clubOverlay&&!o.evidence&&o.path)paintClub(x,m,i,point,line);
   for(const mark of o.manual||[])annotation(x,mark,point);
   if(o.name){
     x.fillStyle='#0a0e12df';x.fillRect(10,10,128,42);
@@ -160,7 +162,7 @@ export function draw(){
   if(!S.clip?.frames[S.i])return;
   const m=S.clip,k=m.keys,t=m.frames[S.i].t,two=S.on.compare&&S.other;
   if(cv.width!==1120||cv.height!==(two?700:1400)){cv.width=1120;cv.height=two?700:1400}
-  const options=side=>({...S.on,evidence:side?null:evidence,
+  const options=side=>({...S.on,clubOverlay:true,evidence:side?null:evidence,
     manual:evidence?[]:[...Object.values(marks),draft].filter(mark=>mark?.side===side)});
   const pairs=[[m,S.i]];
   if(two)pairs.push([two,two.frames.indexOf(nearest(two.frames,t-m.pos.I+two.pos.I))]);
@@ -259,7 +261,7 @@ function play(){
   };
   draw();raf=requestAnimationFrame(step);
 }
-export function seek(i){stop();if(evidence)setEvidence(null);S.i=Math.max(0,Math.min(last(),i));draw()}
+export function seek(i){stop();if(tool==='shaft')draft=null;if(evidence)setEvidence(null);S.i=Math.max(0,Math.min(last(),i));draw()}
 $('#playB').onclick=()=>S.playing?stop(true):play();
 $('#evidence').onclick=()=>{
   if(evidence){setEvidence(null);draw()}
@@ -278,23 +280,42 @@ jog.onpointerup=jog.onpointercancel=jog.onlostpointercapture=drag.end;
 
 function selectTool(kind){
   tool=kind;draft=null;
-  $('#drawHint').textContent=kind==='line'?'영상에서 두 점을 차례로 누르세요.':kind==='angle'?'시작점, 꼭짓점, 끝점 순서로 누르세요.':'';
+  $('#drawHint').textContent=kind==='shaft'?'같은 장면에서 그립과 헤드 쪽을 차례로 찍으세요.':kind==='head'?'헤드 중심을 찍고 한 장씩 이동하세요. 같은 장면을 다시 찍으면 수정됩니다.':kind==='line'?'영상에서 두 점을 차례로 누르세요.':kind==='angle'?'시작점, 꼭짓점, 끝점 순서로 누르세요.':'';
   $$('#drawTools [aria-pressed]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===tool));
   cv.classList.toggle('marking',Boolean(tool));
+  const finish=$('#finishClub');
+  if(finish)finish.hidden=!['shaft','head'].includes(tool);
 }
 export function resetTools(){
   marks={};selectTool(null);evidence=null;selectedId=null;
-  $('#drawTools').open=false;
+  $('#drawTools').open=false;tracePanel(S.clip);
   $('#evidence').setAttribute('aria-pressed',false);
 }
 $('#drawTools').onclick=e=>{
   const kind=e.target.dataset.tool;if(!kind)return;
   stop(true);if(evidence)setEvidence(null);
-  if(kind==='clear')marks={};
+  if(kind==='clear'){marks={};delete S.clip.manualClub;tracePanel(S.clip)}
   selectTool(kind==='clear'||tool===kind?null:kind);draw();
 };
 $('#drawTools').ontoggle=e=>{
   if(!e.target.open&&tool){selectTool(null);draw()}
+};
+const finishClub=$('#finishClub');
+if(finishClub)finishClub.onclick=()=>{selectTool(null);draw()};
+const report=$('#clubReport');
+if(report)report.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const m=S.clip;
+  stop();selectTool(null);S.on.path=S.on.guide=true;S.on.compare=S.on.ghost=false;drawCtl();
+  if(b.hasAttribute('data-reset')){
+    delete m.manualClub;tracePanel(m);seek(S.i);return;
+  }
+  if(b.hasAttribute('data-mark')){
+    const face=m.view==='face';
+    seek(face?m.keys.T:(m.keys.D??Math.max(m.keys.T+1,m.keys.I-2)));
+    $('#drawTools').open=true;selectTool(face?'shaft':'head');
+  }else seek(Number(b.dataset.scene));
+  $('.screen').scrollIntoView({block:'start'});
 };
 cv.onclick=e=>{
   if(!tool)return $('#playB').click();
@@ -305,6 +326,16 @@ cv.onclick=e=>{
   const hit=manualPoint(e,cv.getBoundingClientRect(),cv,images);
   if(!hit)return;
   const {side,p}=hit;
+  if(tool==='head'||tool==='shaft'){
+    if(side!==0||S.on.compare)return;
+    if(tool==='head'&&(S.i<S.clip.keys.A||S.i>S.clip.keys.I)){toast('어드레스부터 임팩트 사이를 선택하세요.');return}
+    if(tool==='shaft'&&S.i!==S.clip.keys.T){toast('톱 장면에서만 잴 수 있습니다.');return}
+    if(tool==='shaft'&&!draft){draft={side,pts:[p],i:S.i};draw();toast('같은 장면에서 헤드 쪽을 찍으세요.');return}
+    if(tool==='shaft'&&draft.i!==S.i){draft=null;toast('현재 장면에서 다시 시작하세요.');return}
+    if(!markClub(S.clip,S.i,tool==='head'?[p]:[draft.pts[0],p])){toast('두 점을 더 멀리 찍으세요.');return}
+    if(tool==='shaft')selectTool(null);
+    tracePanel(S.clip);draw();return;
+  }
   if(!draft||draft.side!==side)draft={side,pts:[]};
   const prev=draft.pts.at(-1);
   if(prev&&Math.hypot(p.x-prev.x,p.y-prev.y)<1e-8)return;
@@ -332,6 +363,9 @@ function legend(){
   if(o.guide&&S.clip.view==='face'&&S.clip.frames[S.clip.keys.A].p)
     r.push(s('#e8c66a',L.shoulder),s('#c4b5fd',L.leadWall));
   if(o.path)r.push(s('var(--sky)',L.back+' 손'),s('var(--lime)',L.down+' 손'));
+  const trace=S.clip.manualClub||S.clip.clubTrace;
+  if(o.path&&trace?.points?.length)r.push('<span>○ 헤드 추정 위치 · 점선은 연결된 구간</span>');
+  if(o.path&&trace?.top)r.push(s('#57e7ff','톱 샤프트')+s('#e8c66a','화면 수평'));
   if(o.guide||o.ghost)r.push(s('#fff',L.address));
   if(o.guide&&S.clip.view==='dtl')r.push(s('#e8c66a',({scan:L.shaftScan,ball:L.shaftBall,est:L.shaftEst})[S.clip.shaftSource]??L.shaftEst),s('#c4b5fd',L.balance));
   $('#leg').innerHTML=r.join('')+(o.compare?`<span>${C.player.compare_note}</span>`:o.ghost?`<span>${C.player.ghost_note}</span>`:'');
@@ -350,7 +384,7 @@ export function drawCtl(){
 $('#pos').onclick=e=>{const p=e.target.dataset.p;if(p)seek(S.clip.keys[p])};
 $('#speeds').onclick=e=>{const s=e.target.dataset.s;if(!s)return;S.speed=+s;t0=performance.now();$$('#speeds button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===S.speed))};
 $('#tog').onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;const t=b.dataset.t0;if(t==='compare'&&!S.other){stop();$('#second').click();return}
+  const b=e.target.closest('button');if(!b)return;const t=b.dataset.t0;if(t==='compare'&&!S.other){selectTool(null);stop();$('#second').click();return}
   if(evidence)setEvidence(null);
   if(t==='compare')selectTool(null);
   S.on[t]=!S.on[t];

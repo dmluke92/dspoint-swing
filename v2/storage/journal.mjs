@@ -1,15 +1,16 @@
 import {peekFrame,ensureFrame} from '../player/cache.mjs';
-import {C,$,S,fill,val} from '../player/common.mjs';
+import {C,$,S,fill,val,clubGroup} from '../player/common.mjs';
 import {CHECKS,ERR,roleOf,RULE_VERSION} from '../engine/geometry.mjs';
 import {canvas} from '../engine/pose.mjs';
 let pending;
 function connect(){
   return pending??=new Promise((resolve,reject)=>{
     const req=indexedDB.open('dspoint-swing-lab-v2',1);
+    let expired=false;
+    const timer=setTimeout(()=>{expired=true;pending=null;reject(Error('일지 연결 시간 초과'))},3000);
     req.onupgradeneeded=()=>req.result.createObjectStore('swings',{keyPath:'id',autoIncrement:true});
-    req.onsuccess=()=>resolve(req.result);
-    req.onerror=()=>reject(req.error);
-    req.onblocked=()=>reject(Error('일지를 열 수 없습니다.'));
+    req.onsuccess=()=>{clearTimeout(timer);if(expired)req.result.close();else {req.result.onclose=()=>{pending=null};resolve(req.result)}};
+    req.onerror=req.onblocked=()=>{clearTimeout(timer);if(!expired)pending=null;expired=true;reject(Error('일지를 열 수 없습니다.'))};
   });
 }
 export async function records(operation='list',entry){
@@ -23,8 +24,9 @@ export async function records(operation='list',entry){
     req.onsuccess=()=>{
       if(operation==='add')for(const row of req.result.slice(0,-20))store.delete(row.id);
     };
-    tx.oncomplete=()=>resolve(req.result.slice(-20));
-    tx.onabort=tx.onerror=()=>reject(tx.error);
+    const timer=setTimeout(()=>{try{tx.abort()}catch{}reject(Error('일지 응답 시간 초과'))},4000);
+    tx.oncomplete=()=>{clearTimeout(timer);resolve(req.result.slice(-20))};
+    tx.onabort=tx.onerror=()=>{clearTimeout(timer);reject(tx.error)};
   });
 }
 export async function entryFor(clip,club){
@@ -42,7 +44,7 @@ export async function entryFor(clip,club){
 const day=row=>new Date(row.date).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'});
 export function historyPanel(panel,view,id,filter='all'){
   const j=C.journal;
-  const rows=S.log.filter(r=>r.view===view&&(filter==='all'||r.club===filter));
+  const rows=S.log.filter(r=>r.view===view&&(filter==='all'||clubGroup(r.club)===filter));
   const checks=CHECKS[view].filter(i=>roleOf(i.id)!=='guide');
   const check=checks.find(i=>i.id===id)??checks[0];
   id=check.id;
@@ -83,7 +85,7 @@ export function historyPanel(panel,view,id,filter='all'){
   for(const row of [...rows].reverse()){
     const li=document.createElement('li'),img=new Image();
     img.src=row.thumb;img.alt='';
-    li.append(img,day(row)+' · '+(C.clubs.find(c=>c.id===row.club)?.label??'미지정')+' · '+val(id,row.values[id]));ul.append(li);
+    li.append(img,day(row)+' · '+(row.club==='iron'?'아이언':row.club==='wedge'?'웨지':C.clubs.find(c=>c.id===row.club)?.label??'미지정')+' · '+val(id,row.values[id]));ul.append(li);
   }
   panel.append(ul);
   panel.insertAdjacentHTML('beforeend','<p class="small">'+j.mixed_view+'</p><button class="txt" type="button">전체 '+j.delete+'</button>');
