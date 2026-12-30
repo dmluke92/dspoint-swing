@@ -117,5 +117,6 @@ $('#closeLog').onclick=()=>$('#journal').close();
 addEventListener('popstate',()=>home());
 addEventListener('pagehide',()=>{closeCamera();job?.abort()});
 $$('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));
+if(C.kakao_cta.support_url){const a=$('#startSupport');a.href=C.kakao_cta.support_url;a.textContent=C.kakao_cta.support_label;$('#startSupportWrap').hidden=false}
 try{S.log=await records()}catch{S.storageFailed=true}
 start();

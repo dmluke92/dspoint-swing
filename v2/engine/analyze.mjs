@@ -23,6 +23,67 @@ function contact(frames,pos,a) {
   return time!=null&&time-pos.I>=-.045&&time-pos.I<=.04?time:null;
 }
 
+function clubStart(frames,pos,view,poseStart){
+  const good=frames.filter(usable);
+  if(!good.length)return null;
+  const refT=poseStart??pos.A;
+  const win=frames.filter(f=>f.t>=Math.max(frames[0].t,pos.T-1.65)&&f.t<=pos.B);
+  if(win.length<8)return null;
+  const refPose=nearest(good,refT),bA=body(refPose.p);
+  const iw=refPose.image.width,ih=refPose.image.height;
+  const W=120,H=Math.round(W*ih/iw);
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  const ballDir=bA.wr.x>=bA.hip.x?1:-1;
+  const x0=clamp(Math.round((view==='dtl'?(ballDir>0?bA.hip.x-.10*bA.len:bA.wr.x-.55*bA.len):bA.wr.x-.48*bA.len)*H),0,W-2);
+  const x1=clamp(Math.round((view==='dtl'?(ballDir>0?bA.wr.x+.55*bA.len:bA.hip.x+.10*bA.len):bA.wr.x+.48*bA.len)*H),x0+1,W-1);
+  const y0=clamp(Math.round((bA.wr.y-.10*bA.len)*H),0,H-2);
+  const y1=clamp(Math.round((bA.ank.y+.12*bA.len)*H),y0+1,H-1);
+  const ctx=canvas(W,H).getContext('2d',{willReadFrequently:true});
+  const gray=img=>{
+    ctx.drawImage(img,0,0,W,H);
+    const d=ctx.getImageData(0,0,W,H).data,o=new Uint8Array(W*H);
+    for(let i=0;i<o.length;i++)o[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
+    return o;
+  };
+  const grays=win.map(f=>({t:f.t,g:gray(f.image)}));
+  const dtStep=median(win.slice(1).map((f,i)=>f.t-win[i].t));
+  if(!Number.isFinite(dtStep)||dtStep<=0)return null;
+  const lag=Math.max(1,Math.round(.09/dtStep));
+  if(grays.length<=lag+3)return null;
+  const bgRows=Math.max(1,Math.floor(H*.16));
+  const series=[];
+  for(let i=lag;i<grays.length;i++){
+    const A=grays[i-lag].g,B=grays[i].g;
+    let bgSum=0;
+    for(let y=0;y<bgRows;y++)for(let x=0;x<W;x++)bgSum+=Math.abs(B[y*W+x]-A[y*W+x]);
+    const bg=bgSum/(bgRows*W),thresh=Math.max(14,bg*2.8+8);
+    let active=0,total=0;
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+      total++;
+      if(Math.abs(B[y*W+x]-A[y*W+x])>thresh)active++;
+    }
+    series.push({t:grays[i].t,pct:active/Math.max(1,total)*100});
+  }
+  const sm=series.map((s,i)=>({...s,pctM:median(series.slice(Math.max(0,i-1),i+2).map(q=>q.pct))}));
+  const anchorT=Math.min(refT,pos.T-.50);
+  const pre=sm.filter(s=>s.t<=anchorT+.05);
+  const pool=(pre.length>=4?pre:sm.slice(0,Math.max(4,sm.length>>1))).map(s=>s.pctM).sort((a,b)=>a-b);
+  const base=pool[Math.floor(pool.length*.25)];
+  const peak=Math.max(...sm.map(s=>s.pctM));
+  if(peak-base<2.0)return null;
+  const cut=Math.max(base+1.5,Math.min(base*2.5+1.2,base+(peak-base)*.18));
+  let idx=sm.length-1;
+  while(idx>0&&sm[idx].pctM<cut)idx--;
+  while(idx>1){
+    if(sm[idx-1].pctM>=cut){idx--;continue}
+    if(idx>2&&sm[idx-2].pctM>=cut&&sm[idx-1].pctM>=cut*.75){idx-=2;continue}
+    break;
+  }
+  const t0=Math.max(win[0].t,sm[idx].t-lag*dtStep*.65);
+  if(t0>=refT||pos.T-t0>1.45||refT-t0>.48)return null;
+  return t0;
+}
+
 function cropBox(samples,aspect){
   const good=samples.filter(usable), size=median(good.map(s=>body(s.p).len));
   const x=median(good.map(s=>body(s.p).hip.x)), y=median(good.map(s=>body(s.p).hip.y));
@@ -167,9 +228,12 @@ async function processSwing(track,video,duration,progress,signal){
     const pos=findPositions(frames,sw);
     if(pos.A==null)throw Error('어드레스 정지 장면이 보이지 않습니다. 치기 전 1초 이상 멈춘 일반 속도 영상을 선택해 주세요.');
     const start=takeaway(frames,pos);
+    const view0=findView(nearest(good,start??pos.A).p);
+    const visual=view0!=='slant'?clubStart(frames,pos,view0,start):null;
+    const finalStart=visual!=null?Math.min(visual,start??pos.A):start;
     const hit=contact(frames,pos,nearest(good,pos.A));
     pos.I=hit??pos.I+.01;
-    if(start!=null)pos.A=Math.min(start,pos.A);
+    if(finalStart!=null)pos.A=Math.min(finalStart,pos.A);
     const keys={},mirror={},original={};
     for(const k of 'ABTIF'){
       const f=nearest(good,pos[k]);
@@ -202,7 +266,7 @@ async function processSwing(track,video,duration,progress,signal){
     const fps=Math.round(1/median(frames.slice(1).map((s,i)=>s.t-frames[i].t)));
     const reads=[first,second].map(m=>Object.fromEntries(items.map(c=>[c.id,m[c.id]?.v??null])));
     done=true;
-    return {frames,keys,view,items,pos,reads,ghost,tempo:tempo(pos,start),fps,ball:hit!=null};
+    return {frames,keys,view,items,pos,reads,ghost,tempo:tempo(pos,finalStart),fps,ball:hit!=null};
   } finally {
 
     if(!done)release({frames});
