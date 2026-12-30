@@ -1,4 +1,4 @@
-import {S,C,$,$$,T,radios,fill,toast,concern} from './common.mjs';
+import {S,C,$,$$,T,radios,fill,toast,concern,club} from './common.mjs';
 import {analyze,release} from '../engine/analyze.mjs';
 import {records,entryFor,historyPanel} from '../storage/journal.mjs';
 import {copy,result,refresh,drawAsk,dockCheck} from './result.mjs';
@@ -7,13 +7,24 @@ import {camera,closeCamera} from './camera.mjs';
 import {stop,drawCtl,seek} from './player.mjs';
 
 S.log=[];
+S.mode='single';
+function syncMode(){
+  const compare=S.mode==='compare';
+  $$('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
+  $('#pickTitle').textContent=compare?'비교 영상 2개 불러오기':'스윙 영상 불러오기';
+  $('#pickSub').textContent=compare?'같은 각도의 스윙 2개 선택':`앨범에서 선택 · ${S.concern==='all'?'기본 ':''}${concern().label}`;
+  $('#shootSub').textContent=compare?'지난 스윙과 같은 각도':'정면·후방 가이드';
+  $('#demoSub').textContent=compare?'프로 2스윙 바로 비교':'영상 없이 1초 체험';
+}
 function start(){
   const all=C.concerns.find(c=>c.id==='all'),others=C.concerns.filter(c=>c.id!=='all');
   $('#concerns').innerHTML=`<label class="pick pick-main"><input type="radio" name="c0" value="all" ${S.concern==='all'?'checked':''}><span><b>${all.label}</b><small>잘 모르겠으면 이대로 시작</small></span></label>`+
     `<div class="sel-wrap ${S.concern!=='all'?'on':''}"><select id="concernOpt" name="c0_opt" aria-label="특정 고민 선택"><option value="" ${S.concern==='all'?'selected':''}>특정 고민 선택 (선택사항)</option>${others.map(o=>`<option value="${o.id}" ${S.concern===o.id?'selected':''}>${o.label}</option>`).join('')}</select><svg class="i" aria-hidden="true"><use href="#down"/></svg></div>`;
   $('#clubs').innerHTML=radios('club',C.clubs,S.club,'label');
   $('#viewHint').textContent=concern().view_note;
+  $('#optSummary').textContent=`${concern().label} · ${club().label}`;
   $('#logBadge').textContent=fill(C.start.journal_badge,{count:S.log.length});
+  syncMode();
 }
 let job;
 function show(id){
@@ -42,7 +53,7 @@ function progress(text,n,img){
   x.clearRect(0,0,cv.width,cv.height);
   x.drawImage(img,(cv.width-img.width*z)/2,(cv.height-img.height*z)/2,img.width*z,img.height*z);
 }
-async function run(file,second=false){
+async function run(file,second=false,autoCompare=false){
   if(job)return;
   const task=job=new AbortController(),signal=task.signal;
   $('#error').hidden=true;$('#error').textContent='';
@@ -59,7 +70,7 @@ async function run(file,second=false){
     discard();
     if(clip.demo)S.club='driver';
     S.clip=clip;S.other=other;S.previous=other?.tempo||S.log.findLast(r=>r.view===clip.view&&r.club===S.club)?.tempo;
-    S.on={guide:true,path:true,ghost:false,compare:false};S.speed=.25;
+    S.on={guide:true,path:true,ghost:false,compare:Boolean(autoCompare&&other)};S.speed=.25;
     S.photo=$('#photo').checked=false;
     if(file){
       try{S.log=await records('add',entryFor(clip,S.club))}
@@ -81,7 +92,7 @@ document.addEventListener('change',e=>{
   const {name,value}=e.target;
   if(name==='c0'){S.concern=value;S.club=concern().club_default;start()}
   if(name==='c0_opt'){S.concern=value||'all';S.club=concern().club_default;start();$('#concernOpt')?.focus({preventScroll:true})}
-  if(name==='club')S.club=value;
+  if(name==='club'){S.club=value;$('#optSummary').textContent=`${concern().label} · ${club().label}`}
   if(name==='c1'){S.concern=value;refresh()}
   if(name==='place'){S.place=value;drawAsk()}
   if(['c0','c1','place'].includes(name))$(`[name="${name}"][value="${value}"]`)?.focus({preventScroll:true});
@@ -90,8 +101,22 @@ for(const id of ['file','second'])$('#'+id).onchange=e=>{
   const file=e.target.files[0];e.target.value='';
   if(file)run(file,id==='second');
 };
-$('#pick').onclick=()=>$('#file').click();
-$('#demo').onclick=()=>run(null);
+$('#compareFiles').onchange=async e=>{
+  const files=[...e.target.files].slice(0,2);e.target.value='';
+  if(!files.length)return;
+  await run(files[0],false,false);
+  if(!S.clip||S.clip.demo)return;
+  if(files[1])await run(files[1],true,false);
+  else toast("첫 영상 분석 완료. 아래 '비교' 버튼으로 두 번째 영상을 선택하세요.");
+};
+$$('[data-mode]').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;syncMode()});
+$('#optBtn').onclick=()=>{
+  const panel=$('#optPanel');
+  panel.hidden=!panel.hidden;
+  $('#optBtn').setAttribute('aria-expanded',String(!panel.hidden));
+};
+$('#pick').onclick=()=>(S.mode==='compare'?$('#compareFiles'):$('#file')).click();
+$('#demo').onclick=()=>run(null,false,S.mode==='compare');
 $('#home').onclick=$('#camClose').onclick=()=>home();
 $('#cancel').onclick=()=>{
   if(S.clip){job?.abort();job=null;show('result')}
@@ -117,6 +142,9 @@ $('#closeLog').onclick=()=>$('#journal').close();
 addEventListener('popstate',()=>home());
 addEventListener('pagehide',()=>{closeCamera();job?.abort()});
 $$('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));
-if(C.kakao_cta.support_url){const a=$('#startSupport');a.href=C.kakao_cta.support_url;a.textContent=C.kakao_cta.support_label;$('#startSupportWrap').hidden=false}
+if(C.kakao_cta.support_url){const a=$('#startSupport');a.href=C.kakao_cta.support_url;a.hidden=false}
+$('#chIg').href=C.contents.instagram.url;
+$('#chYt').href=C.contents.yt_channel.url;
+$('#chBlog').href=C.contents.blog_home.url;
 try{S.log=await records()}catch{S.storageFailed=true}
 start();

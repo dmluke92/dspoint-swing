@@ -31,6 +31,14 @@
   <symbol id="doc" viewBox="0 0 24 24"><path d="M6 3.500h9l4 4v13H6zM9 11h7M9 15h7"/></symbol>
   <symbol id="pin" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="chk" viewBox="0 0 24 24"><path d="M5 12.500l4.5 4.500L19 7"/></symbol>
+  <symbol id="cam" viewBox="0 0 24 24"><path d="M8.2 6.5 9.6 4.4h4.8l1.4 2.1h2.7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z"/><circle cx="12" cy="12.8" r="3.6"/></symbol>
+  <symbol id="playc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10.2 8.6v6.8l5.2-3.4z"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+  <symbol id="cup" viewBox="0 0 24 24"><path d="M4.5 9.5h12v4.8a4.2 4.2 0 0 1-4.2 4.2H8.7a4.2 4.2 0 0 1-4.2-4.2zM16.5 11h1.3a2.4 2.4 0 0 1 0 4.8h-1.5M4 21.3h13M8.5 3.2v3M12.5 3.2v3"/></symbol>
+  <symbol id="ig" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="3.9"/><path d="M16.9 7.1h.01" stroke-width="2.2"/></symbol>
+  <symbol id="yt" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.3 9.3v5.4l4.4-2.7z"/></symbol>
+  <symbol id="blog" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.8 15.8V8.2l6.4 7.6V8.2"/></symbol>
   <!-- 상태는 색과 모양을 함께 쓴다 -->
   <symbol id="s-flag" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" fill="currentColor" stroke="none"/></symbol>
   <symbol id="s-borderline" viewBox="0 0 12 12"><path d="M6 .5L11.5 6 6 11.5.5 6z" fill="currentColor" stroke="none"/></symbol>
@@ -39,36 +47,97 @@
 </svg>
 <main>
 <section id="start">
-  <div class="hero">
-    <div class="brand-lockup">
-      <img id="heroImg" src="./assets/logo.png" alt="D's Point">
-      <p class="hero-sub">Swing Lab</p>
+  <div class="pc-brand" aria-hidden="true">
+    <svg class="pc-rings" viewBox="0 0 420 420">
+      <circle cx="210" cy="210" r="110" stroke-opacity=".20"/>
+      <circle cx="210" cy="210" r="158" stroke-opacity=".13"/>
+      <circle cx="210" cy="210" r="206" stroke-opacity=".07"/>
+      <circle cx="332" cy="108" r="5" fill="#e8c66a" stroke="none"/>
+    </svg>
+    <div class="pc-lockup">
+      <img src="./assets/logo.png" alt="">
+      <p class="pc-sub">Swing Lab</p>
+      <p class="pc-by">PGA Class A 이동민 프로 제작</p>
     </div>
-    <div class="bar"><span class="brand-by">PGA Class A 이동민프로제작</span><button class="badge" id="toLog" type="button"><svg class="i"><use href="#log"/></svg><span id="logBadge"></span></button></div>
   </div>
-  <div class="form">
-    <div><h1 data-t="start.title"></h1><p data-t="start.sub"></p></div>
+  <div class="start-shell">
+    <header class="top">
+      <div class="brand-id">
+        <h1 class="brand"><img id="heroImg" src="./assets/logo.png" alt="D's Point."><span>Swing Lab</span></h1>
+        <p class="maker">PGA Class A 이동민 프로 제작</p>
+      </div>
+      <button class="badge" id="toLog" type="button"><svg class="i"><use href="#log"/></svg><span id="logBadge"></span></button>
+    </header>
+
     <p id="error" role="alert" tabindex="-1" hidden></p>
     <div class="inapp" id="inapp" hidden><b data-t="start.inapp.title"></b><span data-t="start.inapp.body"></span><button class="txt" type="button" id="copyLink" data-t="start.inapp.copy_link"></button></div>
-    <fieldset><legend data-t="start.concern_label"></legend><div class="concerns" id="concerns"></div><p class="hint" id="viewHint" aria-live="polite"></p></fieldset>
-    <fieldset><legend data-t="start.club_label"></legend><div class="clubs" id="clubs"></div></fieldset>
-    <div>
-      <div class="go">
-        <button class="btn" type="button" id="pick" data-t="start.pick"></button>
-        <button class="btn q" type="button" id="shoot" data-t="start.record"></button>
-        <button class="btn q" type="button" id="demo" data-t="start.demo"></button>
-      </div>
-      <p class="hint" data-t="start.shoot_guide"></p>
-      <p class="hint" data-t="start.privacy_line"></p>
 
-      <input type="file" id="second" accept="video/*" hidden>
-      <input type="file" id="file" accept="video/*" hidden>
+    <div class="modes" role="group" aria-label="분석 방식">
+      <button type="button" data-mode="single" aria-pressed="true">스윙 분석</button>
+      <button type="button" data-mode="compare" aria-pressed="false">비교 분석</button>
     </div>
-  </div>
-  <div class="foot">
-    <p class="small" data-t="disclaimers.affiliation"></p>
-    <p class="small" data-t="disclaimers.journal"></p>
-    <p class="small" id="startSupportWrap" hidden><a class="txt support-link" id="startSupport" target="_blank" rel="noopener"></a></p>
+
+    <div class="load-wrap">
+      <button type="button" class="load-card" id="pick">
+        <svg class="rings" viewBox="0 0 208 208" aria-hidden="true">
+          <circle cx="163" cy="45" r="40" stroke-opacity=".34"/>
+          <circle cx="163" cy="45" r="64" stroke-opacity=".22"/>
+          <circle cx="163" cy="45" r="90" stroke-opacity=".14"/>
+          <circle cx="163" cy="45" r="118" stroke-opacity=".08"/>
+          <circle cx="104" cy="96" r="3.6" fill="#e8c66a" stroke="none"/>
+        </svg>
+        <svg class="i load-ico" aria-hidden="true"><use href="#vid"/></svg>
+        <span class="go" aria-hidden="true"><svg class="i"><use href="#arrow"/></svg></span>
+        <span class="load-copy">
+          <strong id="pickTitle">스윙 영상 불러오기</strong>
+          <small id="pickSub">앨범에서 선택 · 기본 전체 점검</small>
+        </span>
+      </button>
+      <button type="button" class="opt-bar" id="optBtn" aria-expanded="false" aria-controls="optPanel">
+        <svg class="i" aria-hidden="true"><use href="#sliders"/></svg>
+        <span id="optSummary">전체 점검 · 아이언</span>
+        <svg class="i opt-chev" aria-hidden="true"><use href="#down"/></svg>
+      </button>
+      <div class="opt-panel" id="optPanel" hidden>
+        <fieldset><legend data-t="start.concern_label"></legend><div class="concerns" id="concerns"></div><p class="hint" id="viewHint" aria-live="polite"></p></fieldset>
+        <fieldset><legend data-t="start.club_label"></legend><div class="clubs" id="clubs"></div></fieldset>
+      </div>
+    </div>
+
+    <div class="pair">
+      <button type="button" class="sub-card" id="shoot">
+        <svg class="i" aria-hidden="true"><use href="#cam"/></svg>
+        <strong>15초 카메라 촬영</strong>
+        <small id="shootSub">정면·후방 가이드</small>
+      </button>
+      <button type="button" class="sub-card sub-demo" id="demo">
+        <svg class="i" aria-hidden="true"><use href="#playc"/></svg>
+        <strong>프로 예시 체험</strong>
+        <small id="demoSub">영상 없이 1초 체험</small>
+      </button>
+    </div>
+
+    <p class="trust">5단계 자동 분할 · 정면 7·후방 10항목 · 영상 전송 없음</p>
+
+    <input type="file" id="second" accept="video/*" hidden>
+    <input type="file" id="file" accept="video/*" hidden>
+    <input type="file" id="compareFiles" accept="video/*" multiple hidden>
+
+    <footer class="start-foot">
+      <div class="support-row">
+        <div class="support-copy">
+          <b>미국 PGA Class A 이동민 프로</b>
+          <p>더 나은 서비스를 위해 응원해 주세요</p>
+        </div>
+        <a class="donate" id="startSupport" target="_blank" rel="noopener" hidden><svg class="i" aria-hidden="true"><use href="#cup"/></svg><span id="startSupportLabel">후원하기</span></a>
+      </div>
+      <nav class="channels" aria-label="이동민 프로 채널">
+        <a id="chIg" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#ig"/></svg>Instagram</a>
+        <a id="chYt" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#yt"/></svg>YouTube</a>
+        <a id="chBlog" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#blog"/></svg>Naver Blog</a>
+      </nav>
+      <p class="privacy">가입 없음 · 전신 풀스윙 30초 이내 · 이 기기에서만 분석</p>
+    </footer>
   </div>
 </section>
 
