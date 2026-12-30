@@ -189,6 +189,18 @@ addEventListener('popstate',()=>home());
 addEventListener('pagehide',()=>home());
 $$('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));
 if(C.kakao_cta.support_url){const a=$('#startSupport');a.href=C.kakao_cta.support_url;a.hidden=false}
+const supportModal=$('#supportModal');
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#startSupport,[data-support]')||!supportModal.showModal)return;
+  e.preventDefault();
+  supportModal.showModal();
+});
+$('#closeSupport').onclick=()=>supportModal.close();
+supportModal.onclick=e=>{
+  if(e.target!==supportModal)return;
+  const {left,right,top,bottom}=supportModal.getBoundingClientRect();
+  if(e.clientX<left||e.clientX>right||e.clientY<top||e.clientY>bottom)supportModal.close();
+};
 $('#chIg').href=C.contents.instagram.url;
 $('#chYt').href=C.contents.yt_channel.url;
 $('#chBlog').href=C.contents.blog_home.url;

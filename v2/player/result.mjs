@@ -23,58 +23,116 @@ function band(item){
       <circle cx="${X(v)}" cy="25" r="8" fill="${color}" stroke="var(--bg)" stroke-width="2"/>
     </svg><figcaption class="small">${note}. ${reason}</figcaption></figure>`;
 }
+const borderReason=item=>item.disagree?'두 번 읽은 값이 서로 달라 확정하지 않았습니다.':
+  item.error==null?'두 번 읽기 허용 차이를 아직 정하지 않아 확정하지 않았습니다.':
+  '두 번 읽기 허용 범위 안이라 확정 오류는 아닙니다.';
+function readPlain({id,v,soft}){
+  if(Number.isFinite(v)&&v<=0&&['sway','up','bendT','deep','ott'].includes(id))
+    return `측정값은 ${val(id,v)}예요 (기준 ${val(id,soft)})`;
+  return fill(C.items[id].read_plain,{value:val(id,v),soft:val(id,soft)});
+}
 function header(){
-  const {id,state,v,need}=S.first;
-  const label=state==='flag'?(v>=need?C.states.flag.strong:C.states.flag.mild):C.items[id].name;
+  const {id,state,v}=S.first;
   const {partial,measured,total,unread}=S.coverage;
-  const subtitle=partial?`측정 제외 ${unread}개 · 다시 촬영 권장`:`${sig(state)} ${label}`;
+  const focusLabel=partial?'부분 확인':state==='flag'?'#1 먼저 고칠 곳':
+    state==='borderline'?'먼저 눈으로 확인할 곳 (경계)':state==='stable'?'핵심 판정 안정':'핵심 판정';
+  const subtitle=partial?`측정 제외 ${unread}개 · 다시 촬영 권장`:
+    state==='flag'||state==='borderline'?readPlain(S.first):`${sig(state)} ${C.items[id].name}`;
   const tile=partial?`<b>${measured}/${total}</b>`:state==='stable'?ic('chk'):'<b class="num">'+val(id,v)+'</b>';
-  $('#bugM').innerHTML=$('#bugD').innerHTML=`<div class="bug ${partial?'unread':state}"><div class="tile">${tile}</div><div class="what"><span class="focusLabel">${state==='flag'?'#1 먼저 볼 곳':state==='borderline'?'직접 확인':'핵심 판정'}</span><h1 tabindex="-1">${title()}</h1><p>${subtitle}</p></div></div>`;
+  $('#bugM').innerHTML=$('#bugD').innerHTML=`<div class="bug ${partial?'unread':state}"><div class="tile">${tile}</div><div class="what"><span class="focusLabel">${focusLabel}</span><h1 tabindex="-1">${title()}</h1><p>${subtitle}</p></div></div>`;
 }
 const facts=entries=>'<dl class="facts">'+entries.map(([key,value])=>'<div><dt>'+key+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
 let answers={};
-function coaching(item){
-  if(!canCoach(item))return '';
+const canReference=item=>roleOf(item.id)==='verdict'&&item.state==='borderline';
+function coaching(item,expanded=false){
+  const ref=canReference(item);
+  if(!canCoach(item)&&!ref)return '';
   const it=C.items[item.id],d=it.drill,r=C.result,key=it.body_check,check=C.body_checks[key];
   const value=answers[key],pain=Object.values(answers).includes('pain');
   const options=[['ok','편함'],['tight','한쪽이 막힘'],['pain','아픔']];
   const note=pain?check.if_pain:value==='tight'?check.if_tight:'';
-  const drillHtml=`<section class="drill"><p class="feel"><b>느낌 한 줄</b> ${it.feel}</p>
-      <h3>${r.drill_label} · ${d.name}</h3>
-      <ol>${d.steps.map(s=>'<li>'+s+'</li>').join('')}</ol>
-      ${facts([[r.drill_good,d.feedback_good],[r.drill_bad,d.feedback_bad],['안전',d.caution]])}
-      <p class="small">${C.disclaimers.drill}</p><p class="small">${r.source_label} · ${d.source}</p></section>`;
-  return `<section class="bodyCheck">
+  const body=`<section class="${ref?'refBodyCheck':'bodyCheck'}">
     <h3>몸 확인</h3><p>${check.prompt}</p>
     <div class="toolRow" role="group" aria-label="몸 확인">${options.map(([id,label])=>
       `<button type="button" data-answer="${id}" aria-pressed="${id===value}">${label}</button>`).join('')}</div>
-    <p role="status" class="${pain?'pain':'small'}">${note}</p></section>`+
-    (pain?'':value==='tight'?`<details class="tightDrill"><summary>동작 범위를 줄인 뒤 참고할 드릴 보기</summary>${drillHtml}</details>`:drillHtml);
+    <p role="status" class="${pain?'pain':'small'}">${note}</p></section>`;
+  const drill=pain?'':`<section class="${ref?'refDrillBody':'drill'}"><p class="feel"><b>느낌 한 줄</b> ${it.feel}</p>
+    <h3>${ref?'참고 연습':r.drill_label} · ${d.name}</h3>
+    <ol>${d.steps.map(s=>'<li>'+s+'</li>').join('')}</ol>
+    ${facts([[r.drill_good,d.feedback_good],[r.drill_bad,d.feedback_bad],['안전',d.caution]])}
+    <p class="small">${C.disclaimers.drill}</p><p class="small">${r.source_label} · ${d.source}</p></section>`;
+  if(!ref)return '<h3>오늘 해볼 연습</h3>'+body+
+    (drill&&value==='tight'?`<details class="tightDrill"><summary>동작 범위를 줄인 뒤 참고할 드릴 보기</summary>${drill}</details>`:drill);
+  const refDrill=drill&&value==='tight'?`<details class="tightDrill"><summary>동작 범위를 줄인 뒤 참고할 연습 보기</summary>${drill}</details>`:drill;
+  return `<aside class="holdbox"><strong>${C.states.borderline.action}</strong><p>${C.states.borderline.action_note}</p></aside>
+    <details class="refDrill"${expanded?' open':''}>
+      <summary>눈으로 봐도 비슷하다면? 참고 연습법 보기</summary>
+      <p class="small">${borderReason(item)} 영상 각도 때문일 수 있으니 먼저 눈으로 확인하시고, 실제 고민이 맞을 때만 참고하세요.</p>
+      ${body}${refDrill}
+    </details>`;
+}
+function scrollToScreen(){
+  if(innerWidth<900)$('.screen').scrollIntoView({block:'start'});
 }
 function jumpEvidence(id){
   showEvidence(id);
-  if(innerWidth<900)$('.screen').scrollIntoView({block:'start'});
+  scrollToScreen();
+}
+function jumpScene(at){
+  S.on.guide=S.on.path=true;
+  drawCtl();seek(S.clip.keys[at]);
+  scrollToScreen();
 }
 $('#secLink').onclick=e=>{
-  const {answer,proof}=e.target.dataset;
+  const {answer,proof,watch}=e.target.dataset;
   if(proof)return jumpEvidence(proof);
-  if(!answer||!canCoach(S.first))return;
+  if(watch!==undefined)return jumpScene(S.first.at);
+  if(!answer||!(canCoach(S.first)||canReference(S.first)))return;
   answers[C.items[S.first.id].body_check]=answer;
-  $('#coaching').innerHTML=coaching(S.first);
+  $('#coaching').innerHTML=coaching(S.first,$('#coaching .refDrill')?.open);
   $(`[data-answer="${answer}"]`).focus({preventScroll:true});
 };
+function connection(c,item){
+  const {partial,measured,unread,total}=S.coverage;
+  const all=c.id==='all',it=C.items[item.id];
+  if(partial){
+    const note=`핵심 판정 ${total}개 중 확인된 ${measured}개는 기준선 안쪽이지만, ${unread}개는 측정에서 제외돼 전체 판단이 어렵습니다. 참고 기록은 판정에 넣지 않았습니다.`;
+    return note+(all?' 전신이 잘 보이도록 같은 자리에서 다시 촬영해 주세요.':` ${c.short} 판단을 위해 전신이 보이게 다시 촬영해 주세요.`);
+  }
+  switch(item.state){
+    case 'flag':return it.links[c.id]||C.link_fallback+' '+it.links.all;
+    case 'borderline':return all?
+      `${borderReason(item)} 먼저 위 영상에서 기준선과 함께 눈으로 확인해 보세요.`:
+      it.links[c.id]?
+        `확정 오류는 아니지만, ${c.short} 고민이 있다면 이 부분부터 눈으로 확인해 보세요. ${it.links[c.id]}`:
+        `${C.link_fallback} 확정 오류는 아니지만 참고로 살펴볼 부분입니다. ${it.links.all}`;
+    case 'stable':return all?C.states.stable.body_none:
+      `핵심 판정 항목에서는 ${c.short} 고민과 연결된 큰 변화가 보이지 않았습니다. 이 앱이 볼 수 없는 ${c.app_cannot} 쪽부터 점검해 보세요.`;
+    default:return C.states.unread.line;
+  }
+}
 function link(){
-  const {id,state}=S.first,it=C.items[id],c=concern(),r=C.result;
-  const {partial,measured,unread}=S.coverage;
-  const body=partial?`핵심 판정 ${S.coverage.total}개 중 확인된 ${measured}개는 기준선 안쪽이지만, ${unread}개는 측정에서 제외돼 전체 판단이 어렵습니다. 참고 기록은 판정에 넣지 않았습니다. 전신이 잘 보이도록 같은 자리에서 다시 촬영해 주세요.`:state==='stable'?C.states.stable.body_none:state==='unread'?C.states.unread.line:
-    state==='borderline'?C.player.positions[S.first.at]+' 장면을 기준선과 함께 확인해 보세요.':it.links[c.id]||C.link_fallback+' '+it.links.all;
+  const item=S.first,{id,state,v,soft}=item,it=C.items[id],c=concern(),r=C.result;
+  const specific=c.id!=='all',watch=canCoach(item)||canReference(item);
   const intro=state==='flag'?[['측정',it.metric],['뜻',it.meaning]]:[['살펴볼 곳',it.plain]];
+  const limit=['ott','depth'].includes(id)?'2D 손 궤도 추정입니다. 클럽 페이스, 패스, 구질은 판정할 수 없습니다.':c.app_cannot;
+  const tabs=[C.concerns.find(o=>o.id==='all'),...C.concerns.filter(o=>o.id!=='all')];
   $('#secLink').innerHTML=`<h2>${r.concern_prefix}</h2>
-   <div class="chips" role="radiogroup" aria-label="${C.start.concern_label}">${radios('c1',[C.concerns.find(c=>c.id==='all'),...C.concerns.filter(c=>c.id!=='all')],S.concern,'short')}</div>
-   <div class="link"><div><p class="lead">${body}</p><p class="small">${r.cause_line}</p><br>${band(S.first)}</div>
-    ${facts([...intro,['볼 수 없는 것',['ott','depth'].includes(id)?'2D 손 궤도 추정입니다. 클럽 페이스, 패스, 구질은 판정할 수 없습니다.':c.app_cannot],[r.self_check_label,it.self_check]])}</div>
-    ${state==='borderline'?`<aside class="holdbox"><strong>${C.states.borderline.action}</strong><p>${C.states.borderline.action_note}</p><button type="button" class="btn" data-proof="${id}">${C.player.positions[S.first.at]} 근거 보기</button></aside>`:''}
-    <div id="coaching">${coaching(S.first)}</div>`;
+    <div class="chips" role="radiogroup" aria-label="${C.start.concern_label}">${radios('c1',tabs,S.concern,'short')}</div>
+    <div class="concernBox" aria-live="polite">
+      ${specific?`<p class="small">${c.principle}</p><h3>이 영상과의 연결</h3>`:''}
+      <p class="lead">${connection(c,item)}</p>
+      ${specific?`<h3>오늘 연습장에서 확인할 것 1개</h3><p>${c.ball_check}</p>`:''}
+    </div>
+    ${watch?`<section class="watchbox"><h3>영상에서 바로 확인</h3><p>${it.watch_line}</p>
+      <div class="watchActions"><button type="button" class="btn" data-watch>장면 바로 보기</button>
+      <button type="button" class="btn" data-proof="${id}">측정 근거 보기</button></div></section>`:''}
+    <p class="small limitNote">${r.cause_line}</p>
+    <div id="coaching">${coaching(item)}</div>
+    <details class="metricDetail">
+      <summary>수치·허용 범위 자세히 보기 (측정 ${val(id,v)} · 기준 ${val(id,soft)})</summary>
+      <div class="link">${band(item)}${facts([...intro,['볼 수 없는 것',limit],[r.self_check_label,it.self_check]])}</div>
+    </details>`;
 }
 function tempo(){
   const t=C.tempo,m=S.clip,d=m.tempo,prev=S.previous;
@@ -158,12 +216,12 @@ export function refresh(){
   historyPanel($('#secLog'),S.clip.view,S.first.id,S.club);
 }
 export function result(){
-  resetTools();answers={};
+  resetTools();answers={};$('#secDetails').open=false;
   const m=S.clip;
   $('#home').textContent=m.demo?'내 스윙으로 해보기':'처음으로';
   S.i=m.keys.I;
   $('#meta').textContent=[C.views[m.view],club().label,m.demo?'프로 예시':m.fps+' fps'].join(' · ');
-  const support=C.kakao_cta.support_url?`<p class="small"><a class="txt support-link" href="${C.kakao_cta.support_url}" target="_blank" rel="noopener">${C.kakao_cta.support_label}</a></p>`:'';
+  const support=C.kakao_cta.support_url?`<p class="small"><a class="txt support-link" data-support href="${C.kakao_cta.support_url}" target="_blank" rel="noopener">${C.kakao_cta.support_label}</a></p>`:'';
   $('#end').innerHTML=['limit_2d','ball_flight','threshold','percent','safety','journal','affiliation'].map(k=>'<p class="small">'+C.disclaimers[k]+'</p>').join('')+
     '<p class="small">'+C.result.source_label+' · '+C.sources_public_label+'</p>'+support;
   drawCtl();tempo();axes();drawRatio();refresh();draw();
@@ -201,7 +259,5 @@ function summary(){
 }
 $('#secSummary').onclick=e=>{
   const b=e.target.closest('[data-jump]');if(!b)return;
-  S.on.guide=S.on.path=true;
-  drawCtl();seek(S.clip.keys[b.dataset.jump]);
-  if(innerWidth<900)$('.screen').scrollIntoView({block:'start'});
+  jumpScene(b.dataset.jump);
 };

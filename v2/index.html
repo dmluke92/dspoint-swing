@@ -172,7 +172,7 @@
       </div>
       <p class="leg" id="leg"></p>
       <details id="drawTools">
-        <summary>직접 확인</summary>
+        <summary>선 직접 그리기</summary>
         <div class="toolRow">
           <button type="button" data-tool="line" aria-pressed="false">직선 1개</button>
           <button type="button" data-tool="angle" aria-pressed="false">각도 1개</button>
@@ -188,10 +188,15 @@
     <div id="bugM"></div>
     <div id="bugD"></div>
     <div class="body">
-      <section class="sec w" id="secSummary"></section>
       <section class="sec w" id="secLink"></section>
-      <section class="sec" id="secTempo"></section>
-      <section class="sec" id="secAxes"></section>
+      <section class="sec w" id="secSummary"></section>
+      <details id="secDetails" class="sec w detailsBox">
+        <summary>상세 수치 · 템포 · 4개 축 모두 보기</summary>
+        <div class="detailsInner">
+          <section class="sec" id="secTempo"></section>
+          <section class="sec" id="secAxes"></section>
+        </div>
+      </details>
       <section class="sec w" id="secLog"></section>
       <section class="sec w" id="secShare">
         <h2>결과 카드</h2>
@@ -216,4 +221,13 @@
 <dialog id="journal"><button type="button" class="txt" id="closeLog">닫기</button><div id="history"></div></dialog>
 <script type="module" src="./player/app.mjs"></script>
 <dialog id="cardModal"><form method="dialog"><button class="txt">닫기</button></form><p>이미지를 길게 눌러 사진첩에 저장하세요.</p><img alt="스윙 분석 공유 카드"></dialog>
+<dialog id="supportModal" aria-labelledby="supportTitle">
+  <h2 id="supportTitle">스윙랩 후원하기</h2>
+  <p>다른 휴대폰 카메라나 카카오톡으로 QR을 찍으면 카카오페이 송금 화면이 열려요.</p>
+  <div class="support-qr"><img src="./assets/support-qr.svg" alt="카카오페이 후원 QR 코드" width="260" height="260"></div>
+  <p>지금 휴대폰으로 보고 계시다면 아래 버튼을 누르세요. 카카오페이에서 바로 열려요.</p>
+  <a id="supportOpen" class="support-cta" href="https://qr.kakaopay.com/Ej8AG52A2" target="_blank" rel="noopener">카카오페이로 바로 후원하기</a>
+  <p class="small">보내주신 응원은 스윙랩 운영과 기능 개선에 쓰겠습니다. 감사합니다.</p>
+  <button type="button" class="txt" id="closeSupport">닫기</button>
+</dialog>
 </body></html>

@@ -441,3 +441,75 @@ dialog::backdrop{background:#000a}
 #swingPick .recommended{border-color:var(--lime);color:var(--lime)}
 #pos.six{grid-template-columns:repeat(6,minmax(0,1fr))}
 #pos.six button{font-size:clamp(11px,3.25vw,14px);padding-inline:0;white-space:normal;word-break:keep-all}
+
+/* 후원 창 */
+#supportModal{width:min(416px,94vw);max-width:96vw;max-height:calc(100svh - 16px);padding:20px 22px 10px;background:linear-gradient(var(--s1),var(--bg));border:1px solid var(--line2);border-radius:22px;box-shadow:0 20px 72px #0009;text-align:center}
+#supportModal[open]{display:grid;justify-items:center;align-items:center;gap:12px}
+#supportModal::backdrop{background:#040911d9}
+#supportTitle{font-size:1.25rem;color:#e8c66a}
+#supportModal p{font-size:.9375rem;line-height:1.45;text-wrap:pretty}
+#supportModal .small{font-size:.875rem}
+.support-qr{padding:18px;border-radius:18px;background:#fff;max-width:100%}
+.support-qr img{display:block;width:clamp(136px,100svh - 426px,260px);max-width:100%;height:auto}
+.support-cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:14px;background:#e8c66a;color:#14100a;font-weight:800;text-decoration:none}
+.support-cta:hover{background:#f7d982}
+#closeSupport{padding-inline:24px;color:var(--soft)}
+@media(max-height:690px),(max-width:374px){
+  #supportModal[open]{gap:7px;padding:12px 13px 6px}
+  #supportModal p{font-size:.875rem;line-height:1.38}
+  #supportModal .small{font-size:.8125rem}
+  .support-qr img{width:clamp(116px,100svh - 398px,260px)}
+}
+@media(max-height:520px) and (min-width:540px){
+  #supportModal[open]{width:min(696px,96vw);grid-template-columns:2fr 3fr;column-gap:14px}
+  .support-qr{grid-column:1;grid-row:1/7}
+  .support-qr img{width:min(36vw,100svh - 88px,220px)}
+}
+
+/* 결과 요약과 선택한 고민 */
+.bug{grid-template-columns:minmax(0,auto) minmax(0,1fr)}
+.bug .tile b{font-size:clamp(1.8rem,8vw,3.5rem);white-space:nowrap}
+.bug .what{min-width:0}
+.bug .what p{color:var(--ink);line-height:1.45}
+.bug .focusLabel{color:var(--st)}
+.bug.unread .focusLabel{color:var(--soft)}
+#secLink .chips{gap:7px}
+#secLink .chips .pick span{border-radius:999px;padding-inline:12px}
+#secLink .chips input:checked+span{background:var(--lime);border-color:var(--lime);color:var(--on)}
+.concernBox{display:grid;gap:4px}
+.concernBox h3{color:#e8c66a;margin-top:10px}
+.watchbox{margin-top:18px;padding:16px;background:var(--s1);border:1px solid var(--line);border-radius:16px}
+.watchbox h3{margin-bottom:5px}
+.watchActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.watchActions .btn{min-height:46px;padding:8px 4px;font-size:.9375rem}
+.watchActions [data-proof]{background:transparent;color:var(--ink);border:1px solid var(--line2)}
+.watchActions [data-proof]:hover{border-color:var(--ink)}
+.limitNote{margin-top:12px}
+#coaching>h3{margin-top:24px;font-size:1.125rem}
+#secLink .bodyCheck,.refBodyCheck{padding-top:12px;margin-top:10px;border-top:1px solid var(--line)}
+#secLink .holdbox{gap:6px;background:var(--s1);border-left:3px solid var(--edge)}
+#secLink .holdbox .btn{min-height:44px;width:fit-content;padding:0;color:var(--soft);background:none;text-decoration:underline;font-size:.9375rem}
+.refDrill,.metricDetail{margin-top:14px;border-top:1px solid var(--line)}
+.refDrill>summary,.metricDetail>summary,.detailsBox>summary,.tightDrill>summary{cursor:pointer;font-weight:700;line-height:1.5;padding:13px 0}
+.refDrill>summary{color:#e8c66a}
+.refDrillBody{padding:16px;margin-top:14px;border-radius:16px;border:1px dashed var(--line2)}
+.refDrillBody ol{padding-left:1.4em;margin-block:14px}
+.refDrillBody li+li,.refDrillBody p+p{margin-top:8px}
+.metricDetail>summary{color:var(--soft);font-size:.9375rem}
+.metricDetail .band,.detailsInner>*{min-width:0}
+#secLink{padding-bottom:16px}
+.detailsBox{padding:8px 0}
+.detailsInner>.sec{padding:14px 0}
+@media(min-width:1240px){
+  .detailsInner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
+  .detailsInner>.sec{border:0}
+}
+@media(max-width:420px),(min-width:900px) and (max-width:1024px){
+  .bug .tile{min-width:98px;padding-inline:10px 24px}
+  .bug .tile b{font-size:1.75rem}
+  .bug h1{font-size:1.0625rem}
+  .bug .what p{font-size:.875rem}
+  #secLink .chips .pick span{padding-inline:9px;font-size:.875rem}
+  .watchbox{padding:12px}
+  .watchActions .btn{font-size:.875rem}
+}
