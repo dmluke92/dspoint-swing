@@ -50,7 +50,7 @@ export async function examples(progress=()=>{},signal){
     if(!r.ok)throw Error(String(r.status));
     const media=await r.json();
     progress('예시를 여는 중',.55);
-    for(const name of ['B','A']){
+    for(const name of ['A','B']){
       signal?.throwIfAborted();
       clips.push(await clip(media[name],name));
       signal?.throwIfAborted();

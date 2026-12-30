@@ -117,7 +117,7 @@
       </button>
     </div>
 
-    <p class="trust">5단계 자동 분할 · 정면 3·후방 9 핵심 판정 · 영상 전송 없음</p>
+    <p class="trust">핵심 장면 자동 분할 · 정면 3·후방 9 항목 · 영상 전송 없음</p>
 
     <input type="file" id="second" accept="video/*" hidden>
     <input type="file" id="file" accept="video/*" hidden>
@@ -127,16 +127,15 @@
       <div class="support-row">
         <div class="support-copy">
           <b>미국 PGA Class A 이동민 프로</b>
-          <p>더 나은 서비스를 위해 응원해 주세요</p>
+          <p>동작을 고치기 전에, 구조부터</p>
         </div>
-        <a class="donate" id="startSupport" target="_blank" rel="noopener" hidden><svg class="i" aria-hidden="true"><use href="#cup"/></svg><span id="startSupportLabel">후원하기</span></a>
       </div>
       <nav class="channels" aria-label="이동민 프로 채널">
         <a id="chIg" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#ig"/></svg>Instagram</a>
         <a id="chYt" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#yt"/></svg>YouTube</a>
         <a id="chBlog" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#blog"/></svg>Naver Blog</a>
       </nav>
-      <p class="privacy">가입 없음 · 전신 풀스윙 30초 이내 · 이 기기에서만 분석</p>
+      <p class="privacy">가입 없음 · 30초 이내 영상 업로드 · 이 기기에서만 분석</p>
     </footer>
   </div>
 </section>
@@ -221,13 +220,4 @@
 <dialog id="journal"><button type="button" class="txt" id="closeLog">닫기</button><div id="history"></div></dialog>
 <script type="module" src="./player/app.mjs"></script>
 <dialog id="cardModal"><form method="dialog"><button class="txt">닫기</button></form><p>이미지를 길게 눌러 사진첩에 저장하세요.</p><img alt="스윙 분석 공유 카드"></dialog>
-<dialog id="supportModal" aria-labelledby="supportTitle">
-  <h2 id="supportTitle">스윙랩 후원하기</h2>
-  <p>다른 휴대폰 카메라나 카카오톡으로 QR을 찍으면 카카오페이 송금 화면이 열려요.</p>
-  <div class="support-qr"><img src="./assets/support-qr.svg" alt="카카오페이 후원 QR 코드" width="260" height="260"></div>
-  <p>지금 휴대폰으로 보고 계시다면 아래 버튼을 누르세요. 카카오페이에서 바로 열려요.</p>
-  <a id="supportOpen" class="support-cta" href="https://qr.kakaopay.com/Ej8AG52A2" target="_blank" rel="noopener">카카오페이로 바로 후원하기</a>
-  <p class="small">보내주신 응원은 스윙랩 운영과 기능 개선에 쓰겠습니다. 감사합니다.</p>
-  <button type="button" class="txt" id="closeSupport">닫기</button>
-</dialog>
 </body></html>

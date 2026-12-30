@@ -24,8 +24,8 @@ function band(item){
     </svg><figcaption class="small">${note}. ${reason}</figcaption></figure>`;
 }
 const borderReason=item=>item.disagree?'두 번 읽은 값이 서로 달라 확정하지 않았습니다.':
-  item.error==null?'두 번 읽기 허용 차이를 아직 정하지 않아 확정하지 않았습니다.':
-  '두 번 읽기 허용 범위 안이라 확정 오류는 아닙니다.';
+  item.error==null?'판독 허용 차이를 아직 정하지 않아 확정하지 않았습니다.':
+  '판독 허용 범위 안이라 확정 오류는 아닙니다.';
 function readPlain({id,v,soft}){
   if(Number.isFinite(v)&&v<=0&&['sway','up','bendT','deep','ott'].includes(id))
     return `측정값은 ${val(id,v)}예요 (기준 ${val(id,soft)})`;
@@ -36,7 +36,7 @@ function header(){
   const {partial,measured,total,unread}=S.coverage;
   const focusLabel=partial?'부분 확인':state==='flag'?'#1 먼저 고칠 곳':
     state==='borderline'?'먼저 눈으로 확인할 곳 (경계)':state==='stable'?'핵심 판정 안정':'핵심 판정';
-  const subtitle=partial?`측정 제외 ${unread}개 · 다시 촬영 권장`:
+  const subtitle=partial?(S.clip.demo?'일부 항목 생략 (프로 예시)':`측정 제외 ${unread}개 · 다시 촬영 권장`):
     state==='flag'||state==='borderline'?readPlain(S.first):`${sig(state)} ${C.items[id].name}`;
   const tile=partial?`<b>${measured}/${total}</b>`:state==='stable'?ic('chk'):'<b class="num">'+val(id,v)+'</b>';
   $('#bugM').innerHTML=$('#bugD').innerHTML=`<div class="bug ${partial?'unread':state}"><div class="tile">${tile}</div><div class="what"><span class="focusLabel">${focusLabel}</span><h1 tabindex="-1">${title()}</h1><p>${subtitle}</p></div></div>`;
@@ -96,6 +96,7 @@ function connection(c,item){
   const {partial,measured,unread,total}=S.coverage;
   const all=c.id==='all',it=C.items[item.id];
   if(partial){
+    if(S.clip.demo)return `핵심 판정 ${total}개 중 ${measured}개가 표시된 프로 예시입니다 (일부 항목 생략).`;
     const note=`핵심 판정 ${total}개 중 확인된 ${measured}개는 기준선 안쪽이지만, ${unread}개는 측정에서 제외돼 전체 판단이 어렵습니다. 참고 기록은 판정에 넣지 않았습니다.`;
     return note+(all?' 전신이 잘 보이도록 같은 자리에서 다시 촬영해 주세요.':` ${c.short} 판단을 위해 전신이 보이게 다시 촬영해 주세요.`);
   }
@@ -122,7 +123,7 @@ function link(){
     <div class="concernBox" aria-live="polite">
       ${specific?`<p class="small">${c.principle}</p><h3>이 영상과의 연결</h3>`:''}
       <p class="lead">${connection(c,item)}</p>
-      ${specific?`<h3>오늘 연습장에서 확인할 것 1개</h3><p>${c.ball_check}</p>`:''}
+      ${specific?`<h3>오늘 연습장에서 확인할 것 1개</h3><p>${c.ball_check}</p><p class="feelCheck"><b>함께 느껴 볼 감각</b> ${c.feel_check}</p>`:''}
     </div>
     ${watch?`<section class="watchbox"><h3>영상에서 바로 확인</h3><p>${it.watch_line}</p>
       <div class="watchActions"><button type="button" class="btn" data-watch>장면 바로 보기</button>
@@ -221,9 +222,13 @@ export function result(){
   $('#home').textContent=m.demo?'내 스윙으로 해보기':'처음으로';
   S.i=m.keys.I;
   $('#meta').textContent=[C.views[m.view],club().label,m.demo?'프로 예시':m.fps+' fps'].join(' · ');
-  const support=C.kakao_cta.support_url?`<p class="small"><a class="txt support-link" data-support href="${C.kakao_cta.support_url}" target="_blank" rel="noopener">${C.kakao_cta.support_label}</a></p>`:'';
-  $('#end').innerHTML=['limit_2d','ball_flight','threshold','percent','safety','journal','affiliation'].map(k=>'<p class="small">'+C.disclaimers[k]+'</p>').join('')+
-    '<p class="small">'+C.result.source_label+' · '+C.sources_public_label+'</p>'+support;
+  const support=C.kakao_cta.support_url?`<div class="resultSupport"><div><b>스윙랩이 도움이 되셨나요?</b><p>운영과 기능 개선에 쓰겠습니다.</p></div><p class="supportTo">받는 분 · <b>이동민 프로</b> (미국 PGA Class A)</p><a class="donate support-link" data-support href="${C.kakao_cta.support_url}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="#cup"/></svg>카카오페이로 바로 응원하기</a></div>`:'';
+  const more=['ball_flight','threshold','percent','safety','journal','affiliation'].map(k=>'<p class="small">'+C.disclaimers[k]+'</p>').join('')+
+    '<p class="small">'+C.result.source_label+' · '+C.sources_public_label+'</p>';
+  $('#end').innerHTML=support+
+    '<p class="small">'+C.disclaimers.privacy+'</p>'+
+    '<p class="small">'+C.disclaimers.limit_2d+'</p>'+
+    '<details class="disclaimerMore"><summary>측정 기준·안내 자세히 보기</summary>'+more+'</details>';
   drawCtl();tempo();axes();drawRatio();refresh();draw();
   $$('.bug h1').find(h=>h.offsetParent)?.focus({preventScroll:true});
 }
