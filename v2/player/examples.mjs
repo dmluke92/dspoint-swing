@@ -1,20 +1,24 @@
-import {guides} from '../engine/analyze.mjs';
-import {CHECKS,ERR,plane} from '../engine/geometry.mjs';
+import {ensureFrame,registerClip} from './cache.mjs';
+import {nearest} from '../engine/decision.mjs';
+import {guides,release} from '../engine/analyze.mjs';
+import {CHECKS,ERR,plane,exampleDownswing} from '../engine/geometry.mjs';
 
 async function load(src){
   const image=new Image();
   image.src=src;await image.decode();return image;
 }
 async function clip(m,name){
-  const images=await Promise.all(m.frames.map(load)),frames=[];
-  for(const [i,image] of images.entries()){
+  const frames=[];
+  for(const [i,src] of m.frames.entries()){
+    const bytes=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0));
+    const blob=new Blob([bytes],{type:'image/webp'});
     const points={};
     for(const field of ['wr','ank','sh','head','hip']){
       const [x,y]=m.track[field][i];points[field]={x:x*m.w/m.h,y};
     }
     points.torso=Math.hypot(points.sh.x-points.hip.x,points.sh.y-points.hip.y);
     points.len=Math.hypot(points.head.x-points.ank.x,points.head.y-points.ank.y);
-    frames.push({image,t:i/30,points,edge:{l:m.track.edge[i]*m.w/m.h}});
+    frames.push({blob,width:m.w,height:m.h,t:i/30,points,edge:{l:m.track.edge[i]*m.w/m.h}});
   }
   const pos=Object.fromEntries(Object.entries(m.keys).map(([key,i])=>[key,frames[i].t]));
   // Phase 2 실측 예시 두 편. 시안용 가상 안정 사례와 일지는 가져오지 않는다.
@@ -28,19 +32,33 @@ async function clip(m,name){
       v>c.soft+error?'flag':v<c.soft-error?'stable':'borderline';
     return {...c,v,state,error,reason:c.id==='hold'?'short':'slant'};
   });
-  return {...guides(frames[A],null,'driver'),frames,keys:m.keys,pos,items,view:'dtl',fps:30,ghost:await load(m.ghost),tempo:m.tempo,demo:true};
+  const keys={...m.keys,D:null},tD=exampleDownswing(frames,pos);
+  const f=tD==null?null:nearest(frames,tD);
+  if(f&&f.t>pos.T&&f.t<pos.I){keys.D=frames.indexOf(f);pos.D=f.t}
+  const result={frames,keys,pos,items,view:'dtl',fps:30,ghost:await load(m.ghost),tempo:m.tempo,demo:true};
+  try{
+    registerClip(result);
+    const image=await ensureFrame(result,A);
+    return Object.assign(result,guides({...frames[A],image},null,'driver'));
+  }catch(e){release(result);throw e}
 }
-export async function examples(progress=()=>{}){
+export async function examples(progress=()=>{},signal){
+  const clips=[];
   progress('예시를 여는 중',.15);
   try{
-    const r=await fetch(new URL('../assets/examples.json',import.meta.url));
+    const r=await fetch(new URL('../assets/examples.json',import.meta.url),{signal});
     if(!r.ok)throw Error(String(r.status));
     const media=await r.json();
     progress('예시를 여는 중',.55);
-    const clips=[await clip(media.B,'B'),await clip(media.A,'A')];
+    for(const name of ['B','A']){
+      signal?.throwIfAborted();
+      clips.push(await clip(media[name],name));
+      signal?.throwIfAborted();
+    }
     progress('예시를 여는 중',.95);
     return clips;
   }catch(cause){
+    clips.forEach(release);
     throw Error('예시 영상을 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 눌러 주세요.',{cause});
   }
 }

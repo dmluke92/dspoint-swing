@@ -433,3 +433,11 @@ dialog::backdrop{background:#000a}
   #result .screen:not(:has(#cv[height="700"])){max-width:min(100%,calc((100svh - 412px)*.8));margin:auto}
   #result .left:has(#drawTools[open]){position:static}
 }
+
+/* Sprint 2 */
+#swingPick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:12px;overflow:auto;min-height:0}
+#swingPick button{border:1px solid var(--line2);border-radius:var(--r2);padding:8px;background:var(--s1);font-size:.875rem}
+#swingPick img{display:block;width:min(100%,140px);aspect-ratio:4/5;margin:0 auto 6px;border-radius:var(--r1)}
+#swingPick .recommended{border-color:var(--lime);color:var(--lime)}
+#pos.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+#pos.six button{font-size:clamp(11px,3.25vw,14px);padding-inline:0;white-space:normal;word-break:keep-all}

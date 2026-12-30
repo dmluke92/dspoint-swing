@@ -25,7 +25,7 @@
   <symbol id="path" viewBox="0 0 24 24"><path d="M4 18C5 9 10 4 18 4"/><path d="M19 9c-3 7-7 10-11 11"/></symbol>
   <symbol id="ghost" viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6" stroke-dasharray="2.5 2.5"/></symbol>
   <symbol id="split" viewBox="0 0 24 24"><rect x="3" y="5" width="7.5" height="14" rx="1"/><rect x="13.5" y="5" width="7.5" height="14" rx="1"/></symbol>
-  <symbol id="share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.500L12 3.500l4 4M5 12v7.500h14V12"/></symbol>
+  <symbol id="shareIcon" viewBox="0 0 24 24"><path d="M12 15V4M8 7.500L12 3.500l4 4M5 12v7.500h14V12"/></symbol>
   <symbol id="log" viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/></symbol>
   <symbol id="vid" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M10.5 9.500v5l4-2.500z"/></symbol>
   <symbol id="doc" viewBox="0 0 24 24"><path d="M6 3.500h9l4 4v13H6zM9 11h7M9 15h7"/></symbol>
@@ -117,7 +117,7 @@
       </button>
     </div>
 
-    <p class="trust">5단계 자동 분할 · 정면 7·후방 12항목 · 영상 전송 없음</p>
+    <p class="trust">5단계 자동 분할 · 정면 3·후방 9 핵심 판정 · 영상 전송 없음</p>
 
     <input type="file" id="second" accept="video/*" hidden>
     <input type="file" id="file" accept="video/*" hidden>
@@ -151,6 +151,7 @@
   <canvas id="bcv" width="560" height="700" aria-hidden="true"></canvas>
   <p id="step" role="status"></p>
   <div class="steps" id="steps"><i></i><i></i><i></i></div>
+  <div id="swingPick" hidden aria-label="분석할 스윙 선택"></div>
   <button class="txt" id="cancel" type="button">분석 취소</button>
 </section>
 
@@ -208,7 +209,7 @@
       <div class="end" id="end"></div>
     </div>
   </div>
-  <div class="dock off" id="dock"><button class="btn" type="button" data-ask data-t="kakao_cta.button"></button><button class="btn q" type="button" id="dockShare" aria-label="결과 카드로 이동"><svg class="i"><use href="#share"/></svg></button></div>
+  <div class="dock off" id="dock"><button class="btn" type="button" data-ask data-t="kakao_cta.button"></button><button class="btn q" type="button" id="dockShare" aria-label="결과 카드로 이동"><svg class="i"><use href="#shareIcon"/></svg></button></div>
 </section>
 </main>
 <div id="toast" role="status"></div>

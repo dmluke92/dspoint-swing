@@ -1,13 +1,72 @@
-import {S,C,$,fill,col,ratio,title,val,tone,toast} from '../player/common.mjs';
+import {S,C,$,club,fill,col,ratio,title,val,tone,toast} from '../player/common.mjs';
 import {pane} from '../player/player.mjs';
-export function drawCard(){
+import {ensureFrame,peekFrame,objectUrl,revokeUrl} from '../player/cache.mjs';
+
+let renderId=0;
+const downloads=new Set();
+function lock(value){$('#save').disabled=$('#share').disabled=value}
+export function cancelCard(){
+  renderId++;lock(true);
+  for(const url of downloads)revokeUrl(url);
+  downloads.clear();
+  const modal=$('#cardModal');
+  if(modal.open)modal.close();
+  modal.querySelector('img')?.removeAttribute?.('src');
+}
+export async function drawCard(){
+  const id=++renderId,photo=S.photo,sequence=S.ratio==='sequence';
+  lock(true);
+  try{
+    await render(id,photo,sequence);
+    if(id===renderId&&S.clip&&!S.clip.released)lock(sequence&&!photo);
+  }catch{
+    if(id===renderId){
+      $('#card').width=$('#card').width;
+      toast('카드를 만들지 못했습니다. 장면을 다시 선택하세요.');
+    }
+  }
+}
+async function render(id,photo,sequence){
   const s=C.share_card,f=s[S.ratio],[W,H]=f.size,c=$('#card'),x=c.getContext('2d',{willReadFrequently:true}),d=S.clip,first=S.first,story=S.ratio==='story',by=story?1050:770,M=64;
   c.width=W;c.height=H;c.style.width=(story?232:290)+'px';c.style.aspectRatio=W+'/'+H;
   const F=(z,w=800)=>x.font=`${w} ${z}px "Pretendard Variable",Pretendard,sans-serif`,txt=(t,X,Y,cl=col('ink'))=>{x.fillStyle=cl;x.fillText(t,X,Y)},sc=W/560,oy=story?0:-250;
+  x.fillStyle=col('bg');x.fillRect(0,0,W,H);
+  const current=()=>id===renderId&&S.clip===d&&!d.released&&photo===S.photo;
+  if(sequence){
+    const keys=[...'ABTDIF'].filter(k=>d.keys[k]!=null);
+    F(38);txt(s.brand,40,60);
+    x.textAlign='right';txt(keys.length+'장면 시퀀스',W-40,60,col('lime'));
+    x.textAlign='left';F(28,600);
+    txt([club().label,C.views[d.view],d.tempo?fill(s.tempo_line,{ratio:ratio(d.tempo)}):'템포 측정 제외'].join('  ·  '),40,108,col('soft'));
+    for(let n=0;n<6;n++){
+      const X=32+n%2*516,Y=142+Math.floor(n/2)*398;
+      x.fillStyle='#070a0d';x.fillRect(X,Y,500,382);
+      const k=keys[n];
+      if(!k){x.strokeStyle=col('line');x.lineWidth=1;x.strokeRect(X+.5,Y+.5,499,381);continue}
+      if(photo){
+        const image=await ensureFrame(d,d.keys[k]);
+        if(!current())return;
+        if(!image)throw Error();
+        pane(x,d,d.keys[k],X+99,.54,{image,oy:Y+2,photo:true,manual:[]});
+      }
+      x.strokeStyle=col('line');x.lineWidth=1;x.strokeRect(X+.5,Y+.5,499,381);
+      x.fillStyle='#070a0de0';x.fillRect(X+10,Y+10,160,48);
+      F(26);txt(C.player.positions[k],X+24,Y+44);
+    }
+    if(!photo){
+      x.fillStyle=col('bg');x.fillRect(0,668,W,106);
+      x.fillStyle=col('ink');F(30);x.textAlign='center';
+      x.fillText(`사진 포함(얼굴 노출)을 켜면 ${keys.length}컷 시퀀스를 저장할 수 있습니다`,W/2,733,W-60);
+    }
+    return;
+  }
   const {partial,measured,total,unread}=S.coverage;
   const sk=col(partial?'none':tone[first.state]);
-  x.fillStyle=col('bg');x.fillRect(0,0,W,H);
-  pane(x,d,d.keys[first.state==='flag'?first.at:'I'],0,sc,{photo:S.photo,guide:true,path:true,oy});
+  const index=d.keys[first.state==='flag'?first.at:'I'];
+  const image=photo?(peekFrame(d,index)??await ensureFrame(d,index)):null;
+  if(!current())return;
+  if(photo&&!image)throw Error();
+  pane(x,d,index,0,sc,{image,photo,guide:true,path:true,oy,manual:[]});
   let g=x.createLinearGradient(0,by-260,0,by+60);g.addColorStop(0,'#0a0e1200');g.addColorStop(1,'#0a0e12');x.fillStyle=g;x.fillRect(0,by-260,W,320);x.fillStyle=col('bg');x.fillRect(0,by+60,W,H);
   g=x.createLinearGradient(0,0,0,story?420:230);g.addColorStop(0,'#0a0e12e6');g.addColorStop(1,'#0a0e1200');x.fillStyle=g;x.fillRect(0,0,W,story?420:230);
   x.textBaseline='alphabetic';F(42);txt(s.brand,M,story?300:112);F(27,600);txt(s.byline,M,story?342:154,col('soft'));
@@ -34,18 +93,26 @@ export function drawCard(){
   F(26,700);txt(s.invite,M,ty+237);
   F(24,600);txt(s.footnote,M,ty+204,col('soft'));x.textAlign='right';txt(s.site,W-M,ty+204,col('soft'));x.textAlign='left';
 }
-export function drawRatio(){$('#ratio').innerHTML=['story','feed'].map(r=>`<button type="button" data-r="${r}" aria-pressed="${r===S.ratio}">${C.share_card[r].label} ${C.share_card[r].ratio}</button>`).join('')}
+export function drawRatio(){$('#ratio').innerHTML=['story','feed','sequence'].map(r=>`<button type="button" data-r="${r}" aria-pressed="${r===S.ratio}">${C.share_card[r].label} ${C.share_card[r].ratio}</button>`).join('')}
 $('#ratio').onclick=e=>{const r=e.target.dataset.r;if(r){S.ratio=r;drawRatio();drawCard();$(`#ratio [data-r=${r}]`).focus()}};
 $('#photo').onchange=e=>{S.photo=e.target.checked;drawCard()};
 const png=()=>new Promise(r=>$('#card').toBlob(r,'image/png'));
-async function save(){if(/KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(/i.test(navigator.userAgent)){
+async function save(){
+  const id=renderId;
+  if($('#save').disabled)return;
+  if(/KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(/i.test(navigator.userAgent)){
     const modal=$('#cardModal'),img=modal.querySelector('img');
     img.src=$('#card').toDataURL('image/png');
     modal.onclose=()=>img.removeAttribute('src');
     modal.showModal();return;
   }
-  const b=await png(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`swinglab_${S.ratio}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(C.share_card.saved)}
+  const b=await png();
+  if(id!==renderId||!b)return;
+  const a=document.createElement('a'),url=objectUrl(b);downloads.add(url);a.href=url;a.download=`swinglab_${S.ratio}.png`;a.click();setTimeout(()=>{revokeUrl(url);downloads.delete(url)},4000);toast(C.share_card.saved)}
 $('#save').onclick=save;
-$('#share').onclick=async()=>{const f=new File([await png()],'swinglab.png',{type:'image/png'});if(!navigator.canShare?.({files:[f]}))return save();try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')save()}};
+$('#share').onclick=async()=>{
+  const id=renderId,b=await png();
+  if(!b||id!==renderId||$('#share').disabled)return;
+  const f=new File([b],'swinglab.png',{type:'image/png'});if(!navigator.canShare?.({files:[f]}))return save();try{await navigator.share({files:[f]})}catch(e){if(id===renderId&&e.name!=='AbortError')save()}};
 $('#dockShare').onclick=()=>$('#secShare').scrollIntoView();
 

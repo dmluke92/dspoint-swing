@@ -1,5 +1,6 @@
+import {peekFrame,ensureFrame} from '../player/cache.mjs';
 import {C,$,S,fill,val} from '../player/common.mjs';
-import {CHECKS,ERR,roleOf} from '../engine/geometry.mjs';
+import {CHECKS,ERR,roleOf,RULE_VERSION} from '../engine/geometry.mjs';
 import {canvas} from '../engine/pose.mjs';
 let pending;
 function connect(){
@@ -26,12 +27,16 @@ export async function records(operation='list',entry){
     tx.onabort=tx.onerror=()=>reject(tx.error);
   });
 }
-export function entryFor(clip,club){
-  const img=clip.frames[clip.keys.I].image,thumb=canvas(112,140),x=thumb.getContext('2d');
+export async function entryFor(clip,club){
+  const img=peekFrame(clip,clip.keys.I)??await ensureFrame(clip,clip.keys.I);
+  if(!img||clip.released)throw Error('장면을 열 수 없습니다.');
+  const thumb=canvas(112,140),x=thumb.getContext('2d');
   const scale=Math.min(112/img.width,140/img.height),w=img.width*scale,h=img.height*scale;
   x.drawImage(img,(112-w)/2,(140-h)/2,w,h);
-  return {date:Date.now(),view:clip.view,club,thumb:thumb.toDataURL('image/jpeg',.72),
-    tempo:clip.tempo,ruleVersion:clip.ruleVersion,values:Object.fromEntries(clip.items.filter(i=>roleOf(i.id)!=='guide').map(i=>[i.id,i.v]))};
+  const url=thumb.toDataURL('image/jpeg',.72);
+  thumb.width=0;
+  return {date:Date.now(),view:clip.view,club,thumb:url,
+    tempo:clip.tempo,ruleVersion:RULE_VERSION,values:Object.fromEntries(clip.items.filter(i=>roleOf(i.id)!=='guide').map(i=>[i.id,i.v]))};
 }
 
 const day=row=>new Date(row.date).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'});
@@ -53,7 +58,9 @@ export function historyPanel(panel,view,id,filter='all'){
   angle.onchange=()=>historyPanel(panel,angle.value,undefined,filter);
   item.onchange=()=>historyPanel(panel,view,item.value,filter);
   clubs.onchange=()=>historyPanel(panel,view,id,clubs.value);
-  const measured=rows.filter(r=>Number.isFinite(r.values[id])),v=measured.map(r=>r.values[id]);
+  const comparable=rows.filter(row=>row.ruleVersion===RULE_VERSION),excluded=rows.length-comparable.length;
+  if(excluded)panel.insertAdjacentHTML('beforeend','<p class="small">이전 기준 기록 '+excluded+'건은 비교에서 제외했습니다.</p>');
+  const measured=comparable.filter(r=>Number.isFinite(r.values[id])),v=measured.map(r=>r.values[id]);
   const n=v.length,err=ERR[id],base=check.soft;
   if(n>=2){
     const diff=v.at(-1)-v.at(-2);
@@ -69,7 +76,7 @@ export function historyPanel(panel,view,id,filter='all'){
       ${v.map((y,i)=>`<circle cx="${X(i)}" cy="${Y(y)}" r="${i===n-1?6:4}" fill="var(--ink)"/>`).join('')}
       ${text(24,150,day(measured[0]),'start')}${text(333,150,day(measured.at(-1)),'end')}
       ${text(34,Y(v[0])-10,val(id,v[0]))}${text(320,Y(v.at(-1))-10,val(id,v.at(-1)))}</svg>
-      <p class="small">${fill(j.range,{count:n})} · 기준 ${val(id,base)} ${err==null?'':' · '+j.band+' ±'+val(id,err)}</p></div>`);
+      <p class="small">${fill(j.range,{count:n})} · ${roleOf(id)==='reference'?'참고 기준':'자체 기준'} ${val(id,base)} ${err==null?'':' · '+j.band+' ±'+val(id,err)}</p></div>`);
   }else panel.insertAdjacentHTML('beforeend','<p>'+(n?j.empty:'이 방향에서 측정한 기록이 없습니다.')+'</p>');
   const ul=document.createElement('ul');
   ul.className='logs';

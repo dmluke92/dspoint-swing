@@ -1,4 +1,5 @@
-import {C,S,$,$$,ic,col,tone} from './common.mjs';
+import {ensureFrame,peekFrame,warmFrames} from './cache.mjs';
+import {C,S,$,$$,ic,col,tone,toast} from './common.mjs';
 import {body,usable,handPt,cleanPath} from '../engine/geometry.mjs';
 import {viewport,manualPoint,angleDegrees,jogDrag,faceGuides,evidenceLines} from './tools.mjs';
 import {nearest} from '../engine/decision.mjs';
@@ -52,8 +53,8 @@ function renderEvidence(x,item,frame,point,aspect){
   x.fillText(['근거',C.items[item.id].name,...labels].join(' · '),20,671,514);
 }
 export function pane(x,m,i,ox,scale,o){
-  const {frames,keys:k}=m,frame=frames[i],img=frame.image;
-  const {h,w,dx,dy,point}=viewport(img);
+  const {frames,keys:k}=m,frame=frames[i],img=o.image||peekFrame(m,i)||frame;
+  const {h,w,dx,dy,point}=viewport(frame.width?frame:img);
   x.save();x.setTransform(scale,0,0,scale,ox,o.oy||0);
   x.beginPath();x.rect(0,0,560,700);x.clip();
   if(o.photo!==false){
@@ -139,17 +140,67 @@ export function pane(x,m,i,ox,scale,o){
   }
   x.restore();
 }
+let requestId=0,playBusy=false;
+export function cancelDraw(){
+  requestId++;playBusy=false;
+  cv.setAttribute('aria-busy','false');
+}
 export function draw(){
+  if(!S.clip?.frames[S.i])return;
   const m=S.clip,k=m.keys,t=m.frames[S.i].t,two=S.on.compare&&S.other;
   if(cv.width!==1120||cv.height!==(two?700:1400)){cv.width=1120;cv.height=two?700:1400}
   const options=side=>({...S.on,evidence:side?null:evidence,
     manual:evidence?[]:[...Object.values(marks),draft].filter(mark=>mark?.side===side)});
-  if(two){
-    const target=t-m.pos.I+two.pos.I;
-    const f=nearest(two.frames,target);
-    pane(cx,m,S.i,0,1,{...options(0),name:'이번'});
-    pane(cx,two,two.frames.indexOf(f),560,1,{...options(1),name:m.demo?'다른 예시':'비교 영상'});
-  }else pane(cx,m,S.i,0,2,options(0));
+  const pairs=[[m,S.i]];
+  if(two)pairs.push([two,two.frames.indexOf(nearest(two.frames,t-m.pos.I+two.pos.I))]);
+  const maxPerClip=two?6:12;
+  const drawPairs=(images)=>{
+    pairs.forEach(([clip,i],side)=>{
+      pane(cx,clip,i,side*560,two?1:2,{...options(side),image:images[side],
+        name:two?(side?(m.demo?'다른 예시':'비교 영상'):'이번'):null});
+    });
+    cv.setAttribute('aria-busy','false');
+    for(const [clip,i] of pairs)warmFrames(clip,[i,i-1,i+1],{maxPerClip}).catch(()=>{});
+  };
+  if(S.playing){
+    const hit=pairs.map(([clip,i])=>peekFrame(clip,i));
+    if(hit.every(Boolean))drawPairs(hit);
+    else if(!playBusy){
+      playBusy=true;
+      const epoch=requestId,target=S.i;
+      Promise.all(pairs.map(([clip,i])=>ensureFrame(clip,i,{maxPerClip})))
+        .then(images=>{
+          playBusy=false;
+          if(!S.playing||epoch!==requestId||S.clip!==m||m.released||(two&&S.other!==two))return;
+          if(images.every(Boolean))drawPairs(images);
+          if(S.i!==target)draw();
+        })
+        .catch(()=>{
+          playBusy=false;
+          if(!S.playing||epoch!==requestId||m.released)return;
+          cv.setAttribute('aria-busy','false');stop();toast('장면을 불러오지 못했습니다.');
+        });
+    }
+  }else{
+    const reqId=++requestId;
+    playBusy=false;
+    const paint=()=>{
+      if(reqId!==requestId||S.clip!==m||m.released||S.i!==pairs[0][1]||(two&&S.other!==two))return;
+      const images=pairs.map(([clip,i])=>peekFrame(clip,i,reqId));
+      if(images.some(img=>!img))return false;
+      drawPairs(images);
+      return true;
+    };
+    if(!paint()){
+      cv.setAttribute('aria-busy','true');
+      const failed=()=>{
+        if(reqId!==requestId||m.released)return;
+        cv.setAttribute('aria-busy','false');stop();toast('장면을 불러오지 못했습니다.');
+      };
+      Promise.all(pairs.map(([clip,i])=>ensureFrame(clip,i,{reqId,maxPerClip})))
+        .then(()=>{if(paint()===false)failed()}).catch(failed);
+    }
+  }
   $('#head').style.left=S.i/last()*100+'%';
   const range=$('#range');
   range.value=S.i;
@@ -160,9 +211,11 @@ export function draw(){
   if(u&&m.tempo)u.style.setProperty('--progress',Math.max(0,Math.min(1,(t-m.tempo.start)/(m.pos.I-m.tempo.start)))*100+'%');
 }
 let raf,t0;
-export function stop(){
-  S.playing=false;cancelAnimationFrame(raf);
+export function stop(sync=false){
+  const was=S.playing;
+  S.playing=false;playBusy=false;cancelAnimationFrame(raf);
   $('#playB').innerHTML='<svg><use href="#play"/></svg>';$('#playB').setAttribute('aria-label','재생');
+  if(sync&&was&&S.clip?.frames[S.i]&&!S.clip.released)draw();
 }
 function setEvidence(item){
   evidence=item;
@@ -190,13 +243,13 @@ function play(){
       t0+=ms;S.i++;
     }
     if(i!==S.i)draw();
-    if(S.i>=last())return stop();
+    if(S.i>=last())return stop(true);
     raf=requestAnimationFrame(step);
   };
   draw();raf=requestAnimationFrame(step);
 }
 export function seek(i){stop();if(evidence)setEvidence(null);S.i=Math.max(0,Math.min(last(),i));draw()}
-$('#playB').onclick=()=>S.playing?stop():play();
+$('#playB').onclick=()=>S.playing?stop(true):play();
 $('#evidence').onclick=()=>{
   if(evidence){setEvidence(null);draw()}
   else {
@@ -207,7 +260,7 @@ $('#evidence').onclick=()=>{
 const jog=$('#jog'),drag=jogDrag(i=>{if(i!==S.i)seek(i)});
 jog.onpointerdown=e=>{
   if(e.isPrimary===false||e.button!==0)return;
-  stop();jog.setPointerCapture(e.pointerId);drag.start(e,S.i);
+  stop(true);jog.setPointerCapture(e.pointerId);drag.start(e,S.i);
 };
 jog.onpointermove=e=>drag.move(e,last());
 jog.onpointerup=jog.onpointercancel=jog.onlostpointercapture=drag.end;
@@ -225,7 +278,7 @@ export function resetTools(){
 }
 $('#drawTools').onclick=e=>{
   const kind=e.target.dataset.tool;if(!kind)return;
-  stop();if(evidence)setEvidence(null);
+  stop(true);if(evidence)setEvidence(null);
   if(kind==='clear')marks={};
   selectTool(kind==='clear'||tool===kind?null:kind);draw();
 };
@@ -234,8 +287,10 @@ $('#drawTools').ontoggle=e=>{
 };
 cv.onclick=e=>{
   if(!tool)return $('#playB').click();
-  const images=[S.clip.frames[S.i].image];
-  if(S.on.compare&&S.other)images.push(S.other.frames[0].image);
+  if(cv.getAttribute?.('aria-busy')==='true')return;
+  const dims=f=>f.image||f;
+  const images=[dims(S.clip.frames[S.i])];
+  if(S.on.compare&&S.other)images.push(dims(S.other.frames[0]));
   const hit=manualPoint(e,cv.getBoundingClientRect(),cv,images);
   if(!hit)return;
   const {side,p}=hit;
@@ -252,7 +307,7 @@ cv.onclick=e=>{
 $('#range').oninput=e=>seek(+e.target.value);
 $('#bk').onclick=()=>seek(S.i-1);
 $('#fw').onclick=()=>seek(S.i+1);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop(true)});
 
 function legend(){
   const L=C.player.legend,o=S.on,s=(c,t)=>`<span><i style="--c:${c}"></i>${t}</span>`,r=[];
@@ -267,14 +322,15 @@ function legend(){
     r.push(s('#e8c66a',L.shoulder),s('#c4b5fd',L.leadWall));
   if(o.path)r.push(s('var(--sky)',L.back+' 손'),s('var(--lime)',L.down+' 손'));
   if(o.guide||o.ghost)r.push(s('#fff',L.address));
-  if(o.guide&&S.clip.view==='dtl')r.push(s('#e8c66a',S.clip.shaftSource!=='est'?L.shaftBall:L.shaftEst),s('#c4b5fd',L.balance));
+  if(o.guide&&S.clip.view==='dtl')r.push(s('#e8c66a',({scan:L.shaftScan,ball:L.shaftBall,est:L.shaftEst})[S.clip.shaftSource]??L.shaftEst),s('#c4b5fd',L.balance));
   $('#leg').innerHTML=r.join('')+(o.compare?`<span>${C.player.compare_note}</span>`:o.ghost?`<span>${C.player.ghost_note}</span>`:'');
 }
 export function drawCtl(){
   const n=last(),{A:a,T:t,I:im}=S.clip.keys,w=(f,g,c)=>`<i style="width:calc(${(g-f)/n*100}% + ${f?3:0}px);--c:${c}"></i>`;
   $('#track').innerHTML=w(0,a,'var(--none)')+w(a,t,'var(--sky)')+w(t,im,'var(--lime)')+w(im,n,'var(--none)');
   $('#range').max=n;
-  $('#pos').innerHTML=Object.entries(C.player.positions).map(([p,l])=>`<button type="button" data-p="${p}">${l}</button>`).join('');
+  $('#pos').classList.toggle('six',S.clip.keys.D!=null);
+  $('#pos').innerHTML=Object.entries(C.player.positions).filter(([p])=>S.clip.keys[p]!=null).map(([p,l])=>`<button type="button" data-p="${p}">${l}</button>`).join('');
   $('#speeds').innerHTML=C.player.speeds.map(s=>`<button type="button" data-s="${parseFloat(s)}" aria-pressed="${parseFloat(s)===S.speed}">${s}</button>`).join('');
   const I={guide:'guide',path:'path',ghost:'ghost',compare:'split'};
   $('#tog').innerHTML=Object.entries(C.player.toggles).map(([t,l])=>`<button type="button" data-t0="${t}" aria-pressed="${S.on[t]}">${ic(I[t])}${l}</button>`).join('');

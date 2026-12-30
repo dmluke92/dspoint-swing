@@ -34,11 +34,18 @@ const smooth = k => k.map((s, i) => {
 });
 
 /* 실제 풀스윙을 고른다(연습 스윙 뒤 본 스윙은 본 스윙 우선, 카메라로 걷기·손 흔들기 차단) */
-function findSwing(samples) {
+export function findSwings(samples) {
   const raw = track(samples);
-  if (!raw) return null;
+  if (!raw) return [];
   const dt = raw.length > 2 ? median(raw.slice(1).map((s, i) => s.t - raw[i].t)) : .1;
-  return dt < .055 ? (pickSwing(smooth(raw)) || pickSwing(raw)) : pickSwing(raw);
+  const clean = dt < .055 ? pickSwing(smooth(raw)) : [];
+  const found = clean.length ? clean : pickSwing(raw);
+  const kept = [];
+  for (const s of found.sort((a,b)=>b.score-a.score)) {
+    if (!kept.some(q => Math.abs(s.impact-q.impact)<.9 ||
+        (s.highFrom<=q.finishFrom && q.highFrom<=s.finishFrom))) kept.push(s);
+  }
+  return kept.sort((a,b)=>a.impact-b.impact);
 }
 function pickSwing(k) {
   const runs = [];                             // 손이 높은 구간들
@@ -79,6 +86,12 @@ function pickSwing(k) {
     const score = drop * Math.min(1.6, downAmp) * Math.min(1.6, upAmp);
     found.push({top: up.t, impact: dip.t, highFrom: start, finishFrom: k[F.a].t, drop, downAmp, upAmp, score});
   }
+  return found;
+}
+function findSwing(samples) {
+  return preferredSwing(findSwings(samples));
+}
+export function preferredSwing(found) {
   if (!found.length) return null;
   const bestScore = Math.max(...found.map(s => s.score));
   const bestAmp = Math.max(...found.map(s => s.downAmp));
@@ -114,7 +127,35 @@ function findPositions(samples, sw) {
   const calm = (s, n) => n > 0 && speed(end[n - 1], s) < peak * .12, hold = (impact - top.t) * .8;   // 잠깐이 아니라 멈춰 있어야 피니시
   const fin = end.find((s, n) => calm(s, n) && end.every((q, m) => q.t < s.t || q.t > s.t + hold || calm(q, m))) ||
     end.filter(s => s.t <= hi.t + 4 * hold).pop() || hi;
-  return {A: address, B: back.t, T: top.t, I: impact, F: fin.t};
+  const bClean = address!=null && q>0 && a0.h<.62 && b0.t-a0.t<.12-1e-9;
+  const bHeight=bClean ? .62 : k.reduce((a,b)=>Math.abs(a.t-back.t)<=Math.abs(b.t-back.t)?a:b).h;
+  return {A: address, B: back.t, T: top.t, I: impact, F: fin.t, bClean, bHeight};
+}
+
+// B의 보간 높이와 같은 지점을 한 번만 지나야 한다. 예시에는 관절 대신 손·골반 트랙이 있다.
+export function findDownswing(samples,pos,bClean,bHeight) {
+  if(bClean!==true || !Number.isFinite(bHeight))return null;
+  const raw=samples[0]?.points ? exampleTrack(samples) : track(samples);
+  if(!raw)return null;
+  const k=smooth(raw).filter(s=>s.t>=pos.T && s.t<=pos.I);
+  let time=null;
+  for(let i=1;i<k.length;i++){
+    const l=k[i-1],r=k[i];
+    if(l.h>=bHeight && r.h<bHeight){
+      if(time!=null || r.t-l.t>=.12-1e-9 || r.t<=l.t)return null;
+      time=l.t+(r.t-l.t)*(l.h-bHeight)/(l.h-r.h);
+    }
+  }
+  return time!=null && time>pos.T && time<pos.I ? time : null;
+}
+function exampleTrack(frames){
+  const T=median(frames.map(f=>f.points.torso));
+  return frames.map(({t,points:p})=>({t,h:(p.hip.y-p.wr.y)/T,x:p.wr.x/T,y:p.wr.y/T}));
+}
+export function exampleDownswing(frames,pos){
+  const k=smooth(exampleTrack(frames));
+  const clean=k.some((s,i)=>i && s.t>pos.A && s.t<pos.T && k[i-1].h<.62 && s.h>=.62 && s.t-k[i-1].t<.12-1e-9);
+  return findDownswing(frames,pos,clean,.62);
 }
 
 /* 공 후보: 톱 앞뒤에는 있고 친 뒤에는 없는, 바닥보다 밝은 작은 점들.
@@ -375,4 +416,29 @@ export function cleanPath(path,torso){
     if(!q||i===smooth.length-1||Math.hypot(p.x-q.x,p.y-q.y)>=2.5)result.push(p);
   });
   return result;
+}
+
+// 네 모서리의 평균 절대 밝기 차이를 사용한다. 어깨 각도는 기기 수평의 근거가 아니다.
+export function createCameraGuard(){
+  let previous;
+  const recent=[];
+  return (p,aspect,patch)=>{
+    let motion=typeof patch==='number'?patch:0;
+    if(patch?.length){
+      if(previous?.length===patch.length){
+        for(let i=0;i<patch.length;i++)motion+=Math.abs(previous[i]-patch[i]);
+        motion/=patch.length;
+      }
+      previous=patch.slice();
+    }
+    const tip=frameTip(p,aspect),shaky=motion>14;
+    recent.push({view:tip.ok&&!shaky?findView(p):null,shaky});
+    if(recent.length>5)recent.shift();
+    for(const view of ['face','dtl']){
+      if(recent.filter(r=>r.view===view).length>=3)
+        return {ok:true,view,text:view==='face'?'정면 준비됨 · 시작하세요':'후방 준비됨 · 시작하세요'};
+    }
+    const moving=shaky||recent.filter(r=>r.shaky).length>=3;
+    return {ok:false,view:null,text:moving?'카메라를 고정하세요':tip.ok?'구도 확인 중':tip.text};
+  };
 }

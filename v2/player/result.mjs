@@ -10,7 +10,7 @@ function band(item){
   const lo=Math.min(v-(error||0),soft),hi=Math.max(v+(error||0),soft),span=Math.max(1,hi-lo);
   const X=n=>24+312*(n-lo)/span,color='var(--'+tone[state]+')';
   const note=error==null?C.result.error_none:fill(C.result.error_line,{error,unit:C.items[id].unit==='%'?'%p':C.items[id].unit});
-  const reason=error==null&&state==='stable'?'기준선 안쪽이지만 측정 오차는 아직 확정되지 않았습니다.':
+  const reason=error==null&&state==='stable'?'기준선 안쪽이지만 허용 차이는 아직 확정되지 않았습니다.':
     disagree?'두 번 읽은 값이 같은 쪽으로 나오지 않아 판단을 보류합니다.':
     error==null&&state==='borderline'?C.states.borderline.error_unknown:C.states[state].line;
   return `<figure class="band">
@@ -95,7 +95,7 @@ function axisRow(c){
     '<span class="ref">참고 · '+(c.v==null?'측정 제외':val(c.id,c.v))+'</span>':
     sig(c.state,c.v==null?C.states.unread.short:val(c.id,c.v));
   const desc=guide?it.plain:c.v==null?C.states.unread.reasons[c.reason]||C.states.unread.line:
-    it.plain+' · '+(c.error==null?C.result.error_none:'±'+val(c.id,c.error));
+    it.plain+' · '+(c.error==null?C.result.error_none:'허용 차이 ±'+val(c.id,c.error));
   return `<button type="button" data-item="${c.id}" data-role="${role}"><b>${it.name}</b>${badge}
     <span class="small">${desc}</span></button>`;
 }

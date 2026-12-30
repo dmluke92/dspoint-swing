@@ -35,7 +35,7 @@ function contour(mask,p,w,h,flip) {
 
 export function reader(detector){
   const src=canvas(1,1),x=src.getContext('2d',{willReadFrequently:true});
-  return (image,t,flip=false,ghost=false)=>{
+  const read=(image,t,flip=false,ghost=false)=>{
     // Float32 segmentation rows must be aligned in the WASM image buffer.
     const w=Math.ceil(image.width/16)*16,h=image.height;
     if(src.width!==w||src.height!==h){src.width=w;src.height=h}
@@ -66,4 +66,6 @@ export function reader(detector){
     });
     return sample;
   };
+  read.dispose=()=>{src.width=0};
+  return read;
 }
