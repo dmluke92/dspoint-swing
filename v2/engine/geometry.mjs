@@ -213,7 +213,7 @@ function findView(p) {
    임팩트 머리 높이 2%는 교재의 '2~3cm만 떠도 양성'(약 3cm), 나머지 need는 교과서 수치가 아니라 측정 흔들림을 넘기 위한 여유다.
    tall·knee·flat·arm은 %가 아니라 각도(°)다. 체형마다 정답이 달라서 누가 봐도 벗어난 값만 잡는다.
    soft: 교재 선에서 벗어나기는 했지만 문제라고 부르기엔 작은 값('조금'). bend는 교재의 척추 각도선(자세 상실)이다. */
-const SKEW = 9;
+export const SKEW = 15;
 export function handPt(s){
   if(s.points?.wr)return s.points.wr;
   const a=s.p[15],b=s.p[16];
@@ -246,13 +246,13 @@ export function plane(frames,A,T,I,ball){
     depth:{v:pc(x(T)-rawLine),evidence:{rawLine,shiftedLine,now:handPt(T).x,foot,anchor:'front'}}
   };
 }
-export const RULE_VERSION = 'v2.1-sprint1';
+export const RULE_VERSION = 'v2.2-tpi';
 export const ROLE = Object.freeze({
   sway:'verdict', hang:'verdict', rsa:'verdict',
   tall:'verdict', knee:'verdict', up:'verdict', flat:'verdict', bendT:'verdict',
   deep:'verdict', rise:'verdict', ott:'verdict', depth:'verdict',
   drift:'reference', level:'reference', arm:'reference',
-  bend:'reference', ee:'reference', hold:'reference', stand:'guide'
+  bend:'verdict', ee:'verdict', hold:'reference', stand:'guide'
 });
 export const roleOf = id => ROLE[id];
 export const verdictItems = items => items.filter(c => roleOf(c.id)==='verdict');
@@ -271,18 +271,20 @@ const CHECKS = {
     {id: 'tall', at: 'A', name: '상체 숙임', need: 75, soft: 71},
     {id: 'knee', at: 'A', name: '무릎 굽힘', need: 178, soft: 172},
     {id: 'up', at: 'B', name: '머리 높이', need: 5, soft: 3},
-    {id: 'flat', at: 'T', name: '어깨 기울기', need: 80, soft: 70},
-    {id: 'bendT', at: 'T', name: '숙인 각도', need: 13, soft: 8},
+    {id: 'flat', at: 'T', name: '어깨 기울기', need: 75.5, soft: 71.5},
+    {id: 'bendT', at: 'T', name: '숙인 각도', need: 10, soft: 8},
     {id: 'deep', at: 'T', name: '엉덩이 자리', need: 6.5, soft: 3.5},
-    {id: 'bend', at: 'I', name: '숙인 각도', need: 11, soft: 6.5},
-    {id: 'ee', at: 'I', name: '엉덩이 자리', need: 4, soft: 2},
+    {id: 'bend', at: 'I', name: '숙인 각도', need: 12, soft: 9},
+    {id: 'ee', at: 'I', name: '엉덩이 자리', need: 5.5, soft: 2.5},
     {id: 'rise', at: 'I', name: '머리 높이', need: 2, soft: 1},
     {id: 'hold', at: 'F', name: '균형 잡고 서기', need: 8, soft: 4},
-    {id:'ott',at:'I',name:'다운스윙 손 궤도',need:12,soft:8},
+    {id:'ott',at:'I',name:'다운스윙 손 궤도',need:12,soft:7},
     {id:'depth',at:'T',name:'톱 손 깊이',need:0,soft:-8}
   ]
 };
 const DEG = 180 / Math.PI;
+// 귀 중점과 골반 중점을 잇는 선의 전경각. 예시의 축약 좌표에도 같은 식을 쓴다.
+export const spineTilt = (b,ball) => 90 - Math.atan2(b.hip.y - b.head.y, (b.head.x - b.hip.x) * ball) * DEG;
 const angle = (a, b, c) => { const d = Math.abs(Math.atan2(a.y - b.y, a.x - b.x) - Math.atan2(c.y - b.y, c.x - b.x)) * DEG; return d > 180 ? 360 - d : d; };
 
 /* 돌려주는 값: v = 문제 쪽으로 간 정도, 그리고 화면에 그릴 것.
@@ -315,17 +317,18 @@ function measureRaw(view, key, samples) {
     const front = ball > 0 ? 27 : 28, trail = ball > 0 ? [24, 26, 28] : [23, 25, 27], [lead, back] = ball > 0 ? [11, 12] : [12, 11];
     // 두 발이 타깃 라인 방향으로 겹쳐 보이지 않으면 카메라가 틀어진 것. 그때는 골반이 돌기만 해도 앞으로 나온 것처럼 보인다
     const square = pc(Math.abs(A.p[27].x - A.p[28].x)) <= SKEW;
+    const agreeEE = (gap, hip) => pc(hip) > .5 ? Math.min(gap, hip + .02 * L) : Math.min(gap, hip);
     const seat = k => {
       if (!square || !A.edge || !k.edge) return null;
       const m = shift(k, front), line = rear(A.edge) + m.x, now = rear(k.edge);
       const gap=Math.min((now-line)*ball,(now-rear(A.edge))*ball);
       const hip=(body(k.p).hip.x-a.hip.x-Math.max(0,m.x*ball)*ball)*ball;
-      const used=agree(gap,hip);
+      const used=agreeEE(gap,hip);
       return {v:pc(used),line,now,evidence:{rawLine:rear(A.edge),foot:front,anchor:'front',limitedByHip:used<gap}};
     };
     const head = k => { if (!k.p) return null; const m = shift(k, front), y = body(k.p).head.y; return {v: pc(Math.min(a.head.y + m.y, a.head.y) - y), level: a.head.y + m.y, now: y, evidence:{rawLine:a.head.y,foot:front,anchor:"front"}}; };
-    const tilt = b => 90 - Math.atan2(b.hip.y - b.sh.y, (b.sh.x - b.hip.x) * ball) * DEG;   // 상체가 앞으로 숙은 각도
-    const upright = k => { const b = body(k.p); return {v: tilt(a) - tilt(b), pts: [b.sh, b.hip], evidence:{baseline:[a.sh,a.hip]}}; };
+    const tilt = b => spineTilt(b,ball);
+    const upright = k => { const b = body(k.p); return {v: tilt(a) - tilt(b), pts: [b.head, b.hip], evidence:{baseline:[a.head,a.hip]}}; };
     const leg = trail.map(n => A.p[n]);
     const after = F.p ? samples.filter(s => usable(s) && s.t >= F.t && s.t <= F.t + .6).map(s => s.p[23].x + s.p[24].x - 2 * s.p[front].x) : [];
     return {
@@ -382,11 +385,9 @@ function diagnose(view, key, samples = []) {
   return CHECKS[view].map(c => ({...c, ...(m[c.id] || {v: null}), doubt: !(sure.A && sure[c.at]), found: !!m[c.id] && m[c.id].v >= c.need, some: !!m[c.id] && m[c.id].v >= c.soft && m[c.id].v < c.need}));
 }
 
-/* 같은 장면을 따로 두 번 읽었을 때 열 번 중 아홉 번은 이 안에서 맞았다(영상 122개). 단위는 각 항목과 같다(° 또는 %).
-   엉덩이 자리·골반 밀림·균형·옮겨 가기는 따로 재지 않아 적지 않는다 */
-// v2 시범 범위는 원본과 반전 결과의 차이를 올림. ee, hold는 경계 상한.
-// 후방 실영상 12편 중 ott 11편, depth 12편의 반전 차이 최대 3.23, 3.62%p.
-const ERR = {ott:4,depth:4,deep: 3, ee: null, hold: null, sway: 1, hang: 1, tall: 2, knee: 5, up: 2, flat: 3, bendT: 2, bend: 3, rise: 3, level: 2, drift: 3, rsa: 1, arm: 6, stand: 3};
+// 후방 bend·bendT·ee·flat·ott는 40편의 원본과 반전 절대차 p90을 올림(° 또는 %p).
+// 임상 기준이 아닌 이 앱의 판독 여유다. 근거와 제외 사례는 tests/tpi_calib_report.md 참조.
+const ERR = {ott:5,depth:4,deep: 3, ee: 3, hold: null, sway: 1, hang: 1, tall: 2, knee: 5, up: 2, flat: 4, bendT: 2, bend: 3, rise: 3, level: 2, drift: 3, rsa: 1, arm: 6, stand: 3};
 
 /* 찍기 전 안내. p = 화면 높이를 1로 본 좌표, aspect = 화면 너비/높이. ok일 때만 "거리 맞음" */
 function frameTip(p, aspect) {

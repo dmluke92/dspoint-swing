@@ -80,12 +80,17 @@ export function pane(x,m,i,ox,scale,o){
       }
       x.restore();
     }
-    line(x,[ref(a.hip),ref(a.sh)],'#fff',3,[8,7]);
+    const dtl=m.view==='dtl',address=frames[k.A].p;
+    line(x,[ref(a.hip),ref(dtl?a.head:a.sh)],'#fff',3,[8,7]);
+    if(dtl&&address){
+      const [knee,ankle]=a.wr.x>=a.hip.x?[26,28]:[25,27];
+      line(x,[a.hip,address[knee],address[ankle]].map(ref),'#ffffff99',1.5,[5,6]);
+    }
     const [px,py]=ref(a.head),r=h*a.len*.096;
     line(x,[[px-r,py-r],[px+r,py-r],[px+r,py+r],[px-r,py+r],[px-r,py-r]],'#fff',2,[8,7]);
     let edge=frames[k.A].edge,ex;
     if(m.view==='dtl' && edge && m.items.some(c=>['deep','ee'].includes(c.id)&&c.v!=null))
-      ex=a.wr.x>a.hip.x?edge.l:edge.r;
+      ex=a.wr.x>=a.hip.x?edge.l:edge.r;
     if(m.view==='face'){
       const top=info(frames[k.T]),target=top?.wr&&a.wr?(top.wr.x<a.wr.x?1:-1):null;
       const fixed=faceGuides(frames[k.A],a,target);
@@ -99,8 +104,9 @@ export function pane(x,m,i,ox,scale,o){
     }
     if(Number.isFinite(ex))line(x,[-.24,.28].map(d=>ref({x:ex,y:a.hip.y+d*a.len})),'#fff',3,[8,7]);
     if(current){
-      const bend=m.view==='dtl'&&i===k.T?m.items.find(c=>c.id==='bendT'):null;
-      line(x,[point(current.hip),point(current.sh)],bend?.v!=null?col(tone[bend.state]):'#f4f7f9',4);
+      const id=i===k.I?'bend':i===k.T?'bendT':null;
+      const bend=dtl&&id?m.items.find(c=>c.id===id):null;
+      line(x,[point(current.hip),point(dtl?current.head:current.sh)],bend?.v!=null?col(tone[bend.state]):'#f4f7f9',4);
       if(m.view==='face'&&frame.p){
         const rsa=m.items.find(c=>c.id==='rsa');
         if(i===k.T&&rsa&&rsa.state!=='unread')

@@ -1,7 +1,7 @@
 import {ensureFrame,registerClip} from './cache.mjs';
-import {nearest} from '../engine/decision.mjs';
+import {nearest,classify,RULE_VERSION} from '../engine/decision.mjs';
 import {guides,release} from '../engine/analyze.mjs';
-import {CHECKS,ERR,plane,exampleDownswing} from '../engine/geometry.mjs';
+import {CHECKS,ERR,plane,exampleDownswing,spineTilt} from '../engine/geometry.mjs';
 
 async function load(src){
   const image=new Image();
@@ -22,20 +22,21 @@ async function clip(m,name){
   }
   const pos=Object.fromEntries(Object.entries(m.keys).map(([key,i])=>[key,frames[i].t]));
   // Phase 2 실측 예시 두 편. 시안용 가상 안정 사례와 일지는 가져오지 않는다.
-  const values=name==='A'?[59,148,1,66,4,0,5,1,-7,null]:[59,151,0,59,2,null,9,null,-8,null];
-  const {A,T,I}=m.keys,a=frames[A].points;
-  const extra=plane(frames,frames[A],frames[T],frames[I],a.wr.x>=a.hip.x?1:-1);
+  const {A,T,I}=m.keys,a=frames[A].points,ball=a.wr.x>=a.hip.x?1:-1;
+  const change=i=>spineTilt(a,ball)-spineTilt(frames[i].points,ball);
+  const values=name==='A'?[59,148,1,66,change(T),0,change(I),1,-7,null]:
+    [59,151,0,59,change(T),null,change(I),null,-8,null];
+  const extra=plane(frames,frames[A],frames[T],frames[I],ball);
   values.push(extra.ott?.v??null,extra.depth.v);
   const items=CHECKS.dtl.map((c,i)=>{
     const v=values[i],error=ERR[c.id];
-    const state=v==null?'unread':error==null?(v<c.soft?'stable':'borderline'):
-      v>c.soft+error?'flag':v<c.soft-error?'stable':'borderline';
+    const state=classify(v,v,c.soft,error);
     return {...c,v,state,error,reason:c.id==='hold'?'short':'slant'};
   });
   const keys={...m.keys,D:null},tD=exampleDownswing(frames,pos);
   const f=tD==null?null:nearest(frames,tD);
   if(f&&f.t>pos.T&&f.t<pos.I){keys.D=frames.indexOf(f);pos.D=f.t}
-  const result={frames,keys,pos,items,view:'dtl',fps:30,ghost:await load(m.ghost),tempo:m.tempo,demo:true};
+  const result={ruleVersion:RULE_VERSION,frames,keys,pos,items,view:'dtl',fps:30,ghost:await load(m.ghost),tempo:m.tempo,demo:true};
   try{
     registerClip(result);
     const image=await ensureFrame(result,A);

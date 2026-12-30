@@ -3,6 +3,12 @@ import {RULE_VERSION,verdictItems,roleOf,ERR, CHECKS, body, median, track, usabl
 export {RULE_VERSION, ROLE, roleOf, verdictItems} from './geometry.mjs';
 export const canCoach = item => roleOf(item?.id)==='verdict' && item.state==='flag';
 
+export function classify(v,lo,soft,error){
+  if(v==null)return 'unread';
+  if(error!=null&&lo>soft+error)return 'flag';
+  return v>=soft?'borderline':'stable';
+}
+
 // 숫자를 반올림하기 전에 판정한다. 서로 다른 방향에서 읽어 모두 넘었을 때만 확정.
 export function decide(check, reads, error=ERR[check.id], strictMismatch=true) {
   const {soft}=check;
@@ -12,9 +18,8 @@ export function decide(check, reads, error=ERR[check.id], strictMismatch=true) {
   if(strictMismatch && roleOf(check.id)==='verdict' && error!=null && hi-lo>2*error){
     return {...check,v:null,state:'unread',error,lo,hi,disagree:true,reason:'doubt'};
   }
-  const state=error==null ? (hi<soft?'stable':'borderline')
-    : lo>soft+error ? 'flag' : hi<soft-error ? 'stable' : 'borderline';
-  return {...check,v,error,state,lo,hi,disagree:state==='borderline'&&error!=null&&Math.abs(v-soft)>error};
+  const state=classify(v,lo,soft,error);
+  return {...check,v,error,state,lo,hi,disagree:state==='borderline'&&lo<soft};
 }
 
 export function consensus(view,measurements) {
@@ -42,25 +47,40 @@ export function coverage(items,priority=[]){
     allTotal:items.length,allMeasured:items.filter(i=>i.state!=='unread').length};
 }
 
-// 저장한 제외 사유는 좌표 없이 복구할 수 없다. 없는 항목도 분모에 넣지 않는다.
-export function replayDecision(view,rawPairs,{mode='sprint1',priority=[]}={}){
+// 예전 저장본에는 머리선과 새 윤곽 보정에 필요한 좌표가 없다.
+// 과거 규칙 재생은 당시의 기준·허용 차이·권한을 그대로 유지한다.
+const oldLimits={bend:[6.5,3],ee:[2,null],flat:[70,3],ott:[8,4],bendT:[8,2]};
+function oldDecision(check,reads,strict){
+  const [soft,error]=oldLimits[check.id]??[check.soft,ERR[check.id]];
+  const item=decide({...check,soft},reads,error,strict&&!['bend','ee'].includes(check.id));
+  if(item.state==='unread')return item;
+  const {lo,hi,v}=item;
+  const state=error==null?(hi<soft?'stable':'borderline'):
+    lo>soft+error?'flag':hi<soft-error?'stable':'borderline';
+  return {...item,state,disagree:state==='borderline'&&error!=null&&Math.abs(v-soft)>error};
+}
+export function replayDecision(view,rawPairs,{mode=RULE_VERSION,priority=[]}={}){
+  const current=mode===RULE_VERSION,sprint=mode==='sprint1';
   const pairs=Array.isArray(rawPairs)?Object.fromEntries(CHECKS[view]
     .filter(c=>rawPairs.some(m=>Object.hasOwn(m,c.id))).map(c=>[c.id,rawPairs.map(m=>m[c.id])])):rawPairs;
   const items=CHECKS[view].filter(c=>pairs[c.id]!=null).map(c=>{
     const p=pairs[c.id],reads=Array.isArray(p)?p:p.reads??[p.read0,p.read1];
-    const item={...decide(c,reads,ERR[c.id],mode==='sprint1'),reads};
+    const item={...(current?decide(c,reads):oldDecision(c,reads,sprint)),reads};
     if(p.state==='unread'||(c.id==='stand'&&item.hi-item.lo>2*item.error&&mode!=='saved'))
       return {...item,state:'unread',v:null};
     return mode==='saved'&&p.state?{...item,state:p.state,v:p.v}:item;
   });
-  const first=mode==='sprint1'?primary(verdictItems(items),priority):ranked(items,priority);
-  const unread=items.filter(i=>i.state==='unread');
-  const stats=mode==='sprint1'?coverage(items,priority):{
-    total:items.length,measured:items.length-unread.length,unread:unread.length,
+  const eligible=sprint?verdictItems(items).filter(c=>!['bend','ee'].includes(c.id)):
+    current?verdictItems(items):items;
+  const first=ranked(eligible,priority);
+  const unread=eligible.filter(i=>i.state==='unread');
+  const stats={
+    total:eligible.length,measured:eligible.length-unread.length,unread:unread.length,
     priorityUnread:unread.filter(i=>priority.includes(i.id)).length,
-    partial:unread.length>0&&first?.state==='stable'
+    partial:unread.length>0&&first?.state==='stable',
+    ...(current||sprint?{allTotal:items.length,allMeasured:items.filter(i=>i.state!=='unread').length}:{})
   };
-  return {items,first,coverage:stats,ruleVersion:mode==='sprint1'?RULE_VERSION:mode};
+  return {items,first,coverage:stats,ruleVersion:sprint?'v2.1-sprint1':mode};
 }
 export function nearest(list,t){
   return list.reduce((best,x)=>Math.abs(x.t-t)<Math.abs(best.t-t)?x:best);

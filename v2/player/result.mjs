@@ -10,11 +10,13 @@ function band(item){
   const lo=Math.min(v-(error||0),soft),hi=Math.max(v+(error||0),soft),span=Math.max(1,hi-lo);
   const X=n=>24+312*(n-lo)/span,color='var(--'+tone[state]+')';
   const note=error==null?C.result.error_none:fill(C.result.error_line,{error,unit:C.items[id].unit==='%'?'%p':C.items[id].unit});
+  const readsText=item.reads?.length===2&&item.reads.every(Number.isFinite)?` (원본 ${val(id,item.reads[0])} · 반전 ${val(id,item.reads[1])})`:'';
   const reason=error==null&&state==='stable'?'기준선 안쪽이지만 허용 차이는 아직 확정되지 않았습니다.':
-    disagree?'두 번 읽은 값이 같은 쪽으로 나오지 않아 판단을 보류합니다.':
-    error==null&&state==='borderline'?C.states.borderline.error_unknown:C.states[state].line;
+    disagree?'두 번 읽은 값이 기준선 양쪽으로 갈려 확정하지 않았습니다.':
+    error==null&&state==='borderline'?C.states.borderline.error_unknown:
+    state==='borderline'?'기준선은 넘었지만 두 번 읽기 모두 확정 기준을 넘지는 못했습니다.':C.states[state].line;
   return `<figure class="band">
-    <p>측정 <b>${val(id,v)}</b> · 자체 기준 ${val(id,soft)}</p>
+    <p>측정 <b>${val(id,v)}</b>${readsText} · 자체 기준 ${val(id,soft)}</p>
     <svg viewBox="0 -16 360 66" role="img" aria-label="${note}">
       <text x="10" y="-2" font-size="14" fill="var(--soft)">← 안정</text>
       <path d="M10 25H350" stroke="var(--line2)" stroke-width="2"/>
@@ -23,11 +25,11 @@ function band(item){
       <circle cx="${X(v)}" cy="25" r="8" fill="${color}" stroke="var(--bg)" stroke-width="2"/>
     </svg><figcaption class="small">${note}. ${reason}</figcaption></figure>`;
 }
-const borderReason=item=>item.disagree?'두 번 읽은 값이 서로 달라 확정하지 않았습니다.':
+const borderReason=item=>item.disagree?'두 번 읽은 값이 기준선 양쪽으로 갈려 확정하지 않았습니다.':
   item.error==null?'판독 허용 차이를 아직 정하지 않아 확정하지 않았습니다.':
-  '판독 허용 범위 안이라 확정 오류는 아닙니다.';
+  '기준선은 넘었지만 두 번 읽기 모두 확정 기준을 넘지는 못했습니다.';
 function readPlain({id,v,soft}){
-  if(Number.isFinite(v)&&v<=0&&['sway','up','bendT','deep','ott'].includes(id))
+  if(Number.isFinite(v)&&v<=0&&['sway','up','bend','bendT','ee','deep','ott'].includes(id))
     return `측정값은 ${val(id,v)}예요 (기준 ${val(id,soft)})`;
   return fill(C.items[id].read_plain,{value:val(id,v),soft:val(id,soft)});
 }
@@ -43,12 +45,14 @@ function header(){
 }
 const facts=entries=>'<dl class="facts">'+entries.map(([key,value])=>'<div><dt>'+key+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
 let answers={};
+const hasPain=()=>Object.values(answers).includes('pain');
+const practiceTask=c=>c.id==='all'||hasPain()?'':`<h3>오늘 연습장에서 확인할 것 1개</h3><p>${c.ball_check}</p><p class="feelCheck"><b>함께 느껴 볼 감각</b> ${c.feel_check}</p>`;
 const canReference=item=>roleOf(item.id)==='verdict'&&item.state==='borderline';
 function coaching(item,expanded=false){
   const ref=canReference(item);
   if(!canCoach(item)&&!ref)return '';
   const it=C.items[item.id],d=it.drill,r=C.result,key=it.body_check,check=C.body_checks[key];
-  const value=answers[key],pain=Object.values(answers).includes('pain');
+  const value=answers[key],pain=hasPain();
   const options=[['ok','편함'],['tight','한쪽이 막힘'],['pain','아픔']];
   const note=pain?check.if_pain:value==='tight'?check.if_tight:'';
   const body=`<section class="${ref?'refBodyCheck':'bodyCheck'}">
@@ -90,6 +94,12 @@ $('#secLink').onclick=e=>{
   if(!answer||!(canCoach(S.first)||canReference(S.first)))return;
   answers[C.items[S.first.id].body_check]=answer;
   $('#coaching').innerHTML=coaching(S.first,$('#coaching .refDrill')?.open);
+  const task=$('#practiceTask');
+  if(task){
+    const html=practiceTask(concern());
+    task.innerHTML=html;
+    task.hidden=!html;
+  }
   $(`[data-answer="${answer}"]`).focus({preventScroll:true});
 };
 function connection(c,item){
@@ -118,12 +128,13 @@ function link(){
   const intro=state==='flag'?[['측정',it.metric],['뜻',it.meaning]]:[['살펴볼 곳',it.plain]];
   const limit=['ott','depth'].includes(id)?'2D 손 궤도 추정입니다. 클럽 페이스, 패스, 구질은 판정할 수 없습니다.':c.app_cannot;
   const tabs=[C.concerns.find(o=>o.id==='all'),...C.concerns.filter(o=>o.id!=='all')];
+  const taskHtml=practiceTask(c);
   $('#secLink').innerHTML=`<h2>${r.concern_prefix}</h2>
     <div class="chips" role="radiogroup" aria-label="${C.start.concern_label}">${radios('c1',tabs,S.concern,'short')}</div>
     <div class="concernBox" aria-live="polite">
       ${specific?`<p class="small">${c.principle}</p><h3>이 영상과의 연결</h3>`:''}
       <p class="lead">${connection(c,item)}</p>
-      ${specific?`<h3>오늘 연습장에서 확인할 것 1개</h3><p>${c.ball_check}</p><p class="feelCheck"><b>함께 느껴 볼 감각</b> ${c.feel_check}</p>`:''}
+      <section id="practiceTask"${taskHtml?'':' hidden'}>${taskHtml}</section>
     </div>
     ${watch?`<section class="watchbox"><h3>영상에서 바로 확인</h3><p>${it.watch_line}</p>
       <div class="watchActions"><button type="button" class="btn" data-watch>장면 바로 보기</button>
@@ -239,7 +250,7 @@ addEventListener('scroll',dockCheck,{passive:true});
 function summary(){
   const {items,view,tempo}=S.clip,priority=concern().priority[view];
   const groups=view==='dtl'?
-    [['플레인·손 궤도','ott','depth'],['자세·척추','bendT','tall','flat','knee'],['머리·엉덩이','up','deep','rise']]:
+    [['플레인·손 궤도','ott','depth'],['자세·척추','bend','bendT','flat','tall','knee'],['머리·엉덩이','ee','rise','deep','up']]:
     [['하체 이동','sway','hang'],['상체 축','rsa'],['참고 기록','drift','level','arm']];
   const cards=groups.map(([label,...ids])=>{
     const group=items.filter(i=>ids.includes(i.id));
