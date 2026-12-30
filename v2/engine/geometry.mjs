@@ -144,6 +144,29 @@ function findView(p) {
    tall·knee·flat·arm은 %가 아니라 각도(°)다. 체형마다 정답이 달라서 누가 봐도 벗어난 값만 잡는다.
    soft: 교재 선에서 벗어나기는 했지만 문제라고 부르기엔 작은 값('조금'). bend는 교재의 척추 각도선(자세 상실)이다. */
 const SKEW = 9;
+export function handPt(s){
+  if(s.points?.wr)return s.points.wr;
+  const a=s.p[15],b=s.p[16];
+  return Math.min(a.v,b.v)>=.45&&Math.hypot(a.x-b.x,a.y-b.y)<=.35*body(s.p).torso?mid(a,b):a.v>=b.v?a:b;
+}
+export function plane(frames,A,T,I,ball){
+  const point=s=>s.points||body(s.p),a=point(A),foot=ball>0?27:28;
+  const ankle=s=>s.points?.ank.x??s.p[foot].x;
+  const x=s=>handPt(s).x-ankle(s)+ankle(A);
+  const pc=d=>100*d*ball/a.len;
+  const good=frames.filter(s=>s.t>=A.t&&s.t<=I.t&&(s.points||usable(s)));
+  const torso=median(good.map(s=>point(s).torso));
+  const path=good.map(s=>({t:s.t,x:x(s),h:(point(s).hip.y-handPt(s).y)/torso}));
+  const back=path.filter(s=>s.t<=T.t),down=path.filter(s=>s.t>=T.t).reverse();
+  function crossing(list,h){
+    for(let i=1;i<list.length;i++){
+      const l=list[i-1],r=list[i];
+      if(l.h<h&&r.h>=h&&Math.abs(r.t-l.t)<.12)return l.x+(r.x-l.x)*(h-l.h)/(r.h-l.h);
+    }
+  }
+  const gaps=Array.from({length:7},(_,i)=>.25+i*.05).map(h=>pc(crossing(down,h)-crossing(back,h))).filter(Number.isFinite);
+  return {ott:gaps.length>=4?{v:median(gaps)}:null,depth:{v:pc(x(T)-a.sh.x)}};
+}
 const CHECKS = {
   face: [
     {id: 'level', at: 'A', name: '어깨 기울기', need: 2, soft: 0},
@@ -157,14 +180,16 @@ const CHECKS = {
   dtl: [
     {id: 'tall', at: 'A', name: '상체 숙임', need: 75, soft: 71},
     {id: 'knee', at: 'A', name: '무릎 굽힘', need: 178, soft: 172},
-    {id: 'up', at: 'B', name: '머리 높이', need: 4, soft: 2},
+    {id: 'up', at: 'B', name: '머리 높이', need: 5, soft: 3},
     {id: 'flat', at: 'T', name: '어깨 기울기', need: 80, soft: 70},
-    {id: 'bendT', at: 'T', name: '숙인 각도', need: 10, soft: 4},
-    {id: 'deep', at: 'T', name: '엉덩이 자리', need: 4, soft: 2},
-    {id: 'bend', at: 'I', name: '숙인 각도', need: 10, soft: 4},
+    {id: 'bendT', at: 'T', name: '숙인 각도', need: 13, soft: 8},
+    {id: 'deep', at: 'T', name: '엉덩이 자리', need: 6.5, soft: 3.5},
+    {id: 'bend', at: 'I', name: '숙인 각도', need: 11, soft: 6.5},
     {id: 'ee', at: 'I', name: '엉덩이 자리', need: 4, soft: 2},
     {id: 'rise', at: 'I', name: '머리 높이', need: 2, soft: 1},
-    {id: 'hold', at: 'F', name: '균형 잡고 서기', need: 8, soft: 4}
+    {id: 'hold', at: 'F', name: '균형 잡고 서기', need: 8, soft: 4},
+    {id:'ott',at:'I',name:'다운스윙 손 궤도',need:12,soft:8},
+    {id:'depth',at:'T',name:'톱 손 깊이',need:0,soft:-8}
   ]
 };
 const DEG = 180 / Math.PI;
@@ -196,6 +221,7 @@ function measure(view, key, samples = []) {
     const leg = trail.map(n => A.p[n]);
     const after = F.p ? samples.filter(s => usable(s) && s.t >= F.t && s.t <= F.t + .6).map(s => s.p[23].x + s.p[24].x - 2 * s.p[front].x) : [];
     return {
+      ...plane(samples,A,T,I,ball),
       tall: {v: 90 - Math.atan2((a.sh.x - a.hip.x) * ball, a.hip.y - a.sh.y) * DEG, pts: [a.sh, a.hip]},
       knee: {v: angle(...leg), pts: leg},
       up: head(B),
@@ -245,7 +271,8 @@ function diagnose(view, key, samples = []) {
 /* 같은 장면을 따로 두 번 읽었을 때 열 번 중 아홉 번은 이 안에서 맞았다(영상 122개). 단위는 각 항목과 같다(° 또는 %).
    엉덩이 자리·골반 밀림·균형·옮겨 가기는 따로 재지 않아 적지 않는다 */
 // v2 시범 범위는 원본과 반전 결과의 차이를 올림. ee, hold는 경계 상한.
-const ERR = {deep: 3, ee: null, hold: null, sway: 1, hang: 1, tall: 2, knee: 5, up: 2, flat: 3, bendT: 2, bend: 3, rise: 3, level: 2, drift: 3, rsa: 1, arm: 6, stand: 3};
+// 후방 실영상 12편 중 ott 11편, depth 12편의 반전 차이 최대 3.23, 3.62%p.
+const ERR = {ott:4,depth:4,deep: 3, ee: null, hold: null, sway: 1, hang: 1, tall: 2, knee: 5, up: 2, flat: 3, bendT: 2, bend: 3, rise: 3, level: 2, drift: 3, rsa: 1, arm: 6, stand: 3};
 
 /* 찍기 전 안내. p = 화면 높이를 1로 본 좌표, aspect = 화면 너비/높이. ok일 때만 "거리 맞음" */
 function frameTip(p, aspect) {
@@ -258,3 +285,21 @@ function frameTip(p, aspect) {
 }
 
 export {body, ERR, CHECKS, frameTip, usable, track, findSwing, findPositions, findBalls, leaveTime, plausible, findView, measure, diagnose, median, mid};
+export function cleanPath(path,torso){
+  const filter=(list,fn)=>list.map((p,i)=>i&&i<list.length-1?fn(list[i-1],p,list[i+1]):p);
+  // 한 번 튄 점은 양옆 점의 평균도 흐트러뜨리므로 가장 큰 점프부터 고른다.
+  const jumps=path.map((p,i)=>{
+    if(!i||i===path.length-1)return 0;
+    const m=mid(path[i-1],path[i+1]);
+    return Math.hypot(p.x-m.x,p.y-m.y);
+  });
+  const fixed=path.map((p,i)=>jumps[i]>.22*torso&&jumps[i]>jumps[i-1]&&jumps[i]>=jumps[i+1]?
+    mid(path[i-1],path[i+1]):p);
+  const med=filter(fixed,(a,p,b)=>({x:median([a.x,p.x,b.x]),y:median([a.y,p.y,b.y])}));
+  const result=[],smooth=filter(med,(a,p,b)=>mid(p,mid(a,b)));
+  smooth.forEach((p,i)=>{
+    const q=result.at(-1);
+    if(!q||i===smooth.length-1||Math.hypot(p.x-q.x,p.y-q.y)>=2.5)result.push(p);
+  });
+  return result;
+}

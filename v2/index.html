@@ -117,7 +117,7 @@
       </button>
     </div>
 
-    <p class="trust">5단계 자동 분할 · 정면 7·후방 10항목 · 영상 전송 없음</p>
+    <p class="trust">5단계 자동 분할 · 정면 7·후방 12항목 · 영상 전송 없음</p>
 
     <input type="file" id="second" accept="video/*" hidden>
     <input type="file" id="file" accept="video/*" hidden>
@@ -157,7 +157,6 @@
 <section id="result" hidden>
   <div class="left">
     <div class="rtop"><button class="txt" id="home" type="button">처음으로</button><p id="meta"></p></div>
-    <div id="bugM"></div>
     <div class="screen">
       <canvas id="cv" role="img" aria-label="스윙 재생 화면"></canvas>
     </div>
@@ -171,8 +170,10 @@
   </div>
   <div class="right">
 
+    <div id="bugM"></div>
     <div id="bugD"></div>
     <div class="body">
+      <section class="sec w" id="secSummary"></section>
       <section class="sec w" id="secLink"></section>
       <section class="sec" id="secTempo"></section>
       <section class="sec" id="secAxes"></section>

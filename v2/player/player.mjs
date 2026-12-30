@@ -1,5 +1,5 @@
 import {C,S,$,$$,ic,col,tone} from './common.mjs';
-import {body,usable} from '../engine/geometry.mjs';
+import {body,usable,handPt,cleanPath} from '../engine/geometry.mjs';
 import {nearest} from '../engine/decision.mjs';
 
 const cv=$('#cv'),cx=cv.getContext('2d'),last=()=>S.clip.frames.length-1;
@@ -8,7 +8,7 @@ function line(x,pts,c,w,dash=[]){
   if(pts.length<2)return;
   x.save();x.lineCap=x.lineJoin='round';x.setLineDash(dash);
   x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));
-  x.strokeStyle='#0a0e12b3';x.lineWidth=w+3.5;x.stroke();
+  x.strokeStyle='#0a0e1299';x.lineWidth=w+2;x.stroke();
   x.strokeStyle=c;x.lineWidth=w;x.stroke();x.restore();
 }
 
@@ -30,15 +30,26 @@ export function pane(x,m,i,ox,scale,o){
     x.globalAlpha=1;
   }
   if(o.guide&&a){
-    line(x,[point(a.hip),point(a.sh)],'#fff',3,[8,7]);
-    const [px,py]=point(a.head),r=h*a.len*.096;
+    const ref=p=>point({x:p.x+(current?current.ank.x-a.ank.x:0),y:p.y+(current?current.ank.y-a.ank.y:0)});
+    if(m.view==='dtl'&&m.shaft){
+      line(x,m.shaft.map(ref),'#e8c66a',2.5,[10,6]);
+      const at=y=>ref({x:m.balance,y});
+      line(x,[at(m.ground),at(a.sh.y)],'#c4b5fd',2,[5,5]);
+      x.save();x.fillStyle='#c4b5fd';x.strokeStyle='#0a0e12cc';x.lineWidth=1.5;
+      for(const y of [a.sh.y+.065*a.len,m.knee,m.ground]){
+        x.beginPath();x.arc(...at(y),4.5,0,7);x.fill();x.stroke();
+      }
+      x.restore();
+    }
+    line(x,[ref(a.hip),ref(a.sh)],'#fff',3,[8,7]);
+    const [px,py]=ref(a.head),r=h*a.len*.096;
     line(x,[[px-r,py-r],[px+r,py-r],[px+r,py+r],[px-r,py+r],[px-r,py-r]],'#fff',2,[8,7]);
     let edge=frames[k.A].edge,ex;
     if(m.view==='dtl' && edge && m.items.some(c=>['deep','ee'].includes(c.id)&&c.v!=null))
       ex=a.wr.x>a.hip.x?edge.l:edge.r;
     if(m.view==='face' && edge && m.items.some(c=>c.id==='sway'&&c.v!=null))
       ex=info(frames[k.T]).wr.x<a.wr.x?edge.l:edge.r;
-    if(Number.isFinite(ex))line(x,[-.24,.28].map(d=>point({x:ex,y:a.hip.y+d*a.len})),'#fff',3,[8,7]);
+    if(Number.isFinite(ex))line(x,[-.24,.28].map(d=>ref({x:ex,y:a.hip.y+d*a.len})),'#fff',3,[8,7]);
     if(current){
       const code=i===k.T?'bendT':i===k.I?'bend':null;
       const mark=m.items.find(c=>c.id===code);
@@ -48,17 +59,22 @@ export function pane(x,m,i,ox,scale,o){
   if(o.path){
     const start=m.tempo?.start??m.pos.A;
     for(const [from,to,color] of [[0,k.T,'sky'],[k.T,k.I,'lime']]){
-      let path=[];
-      for(const f of frames.slice(from,Math.min(i,to)+1)){
-        if(f.t<start)continue;
-        const p=info(f)?.wr;
-        if(p)path.push(point(p));
-        else{line(x,path,col(color),4);path=[]}
+      const pts=frames.slice(from,Math.min(i,to)+1).filter(f=>f.t>=start&&info(f)).map(f=>{
+        const [x,y]=point(handPt(f));return {x,y};
+      });
+      const path=cleanPath(pts,a.torso*h);
+      if(path.length<2)continue;
+      x.save();x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(path[0].x,path[0].y);
+      for(let j=1;j<path.length;j++){
+        const p=path[j],q=path[j+1]||p;
+        x.quadraticCurveTo(p.x,p.y,(p.x+q.x)/2,(p.y+q.y)/2);
       }
-      line(x,path,col(color),4);
+      const width=color==='sky'?3:3.5;
+      x.strokeStyle='#0a0e1299';x.lineWidth=width+2;x.stroke();
+      x.strokeStyle=col(color);x.lineWidth=width;x.stroke();x.restore();
     }
     if(current&&frame.t>=start&&i<=k.I){
-      x.fillStyle='#fff';x.beginPath();x.arc(...point(current.wr),6,0,7);x.fill();
+      x.fillStyle='#fff';x.beginPath();x.arc(...point(handPt(frame)),6,0,7);x.fill();
     }
   }
   if(o.name){
@@ -120,6 +136,7 @@ function legend(){
   const L=C.player.legend,o=S.on,s=(c,t)=>`<span><i style="--c:${c}"></i>${t}</span>`,r=[];
   if(o.path)r.push(s('var(--sky)',L.back+' 손'),s('var(--lime)',L.down+' 손'));
   if(o.guide||o.ghost)r.push(s('#fff',L.ghost.replace('흰색: ','')));
+  if(o.guide&&S.clip.view==='dtl')r.push(s('#e8c66a',S.clip.shaftSource==='ball'?L.shaftBall:L.shaftEst),s('#c4b5fd',L.balance));
   $('#leg').innerHTML=r.join('')+(o.compare?`<span>${C.player.compare_note}</span>`:o.ghost?`<span>${C.player.ghost_note}</span>`:'');
 }
 export function drawCtl(){

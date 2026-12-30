@@ -390,3 +390,16 @@ dialog::backdrop{background:#000a}
 .tb{max-width:100%}
 .tb i{min-width:0;padding:0}
 .tb i+i{padding:0}
+
+#secSummary{grid-column:1/-1}
+.summaryGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.summaryGrid button,.extraChecks button{border:1px solid var(--line2);background:var(--bg);color:inherit;border-radius:14px;text-align:left;padding:12px 10px;font-size:14px}
+.summaryGrid button{display:grid;gap:8px}
+.summaryGrid .sig,.summaryGrid .ratio{font-size:12px;letter-spacing:-.35px}
+.summaryGrid .ratio{color:var(--sky)}
+#secSummary .small{margin:14px 0 6px}
+.extraChecks{display:flex;gap:6px}
+.extraChecks button{font-size:12px;padding:9px;border-radius:22px}
+.summaryGrid button:hover,.extraChecks button:hover{border-color:var(--sky)}
+
+.focusLabel{display:block;font-size:12px;font-weight:700;color:var(--soft);margin-bottom:4px}

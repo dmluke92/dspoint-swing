@@ -1,5 +1,5 @@
 import {Input, BlobSource, ALL_FORMATS, CanvasSink} from '../assets/mediabunny.mjs';
-import {body,findSwing,findPositions,findView,plausible,usable,median,measure,findBalls,leaveTime} from './geometry.mjs';
+import {handPt,body,findSwing,findPositions,findView,plausible,usable,median,measure,findBalls,leaveTime} from './geometry.mjs';
 import {takeaway,tempo,nearest,consensus,agrees} from './decision.mjs';
 import {reader,model,canvas} from './pose.mjs';
 
@@ -19,8 +19,14 @@ function contact(frames,pos,a) {
   const balls=findBalls(P,T,F,G,w,height,len*h*.025);
   if(!balls.length)return null;
   const near=frames.filter(f=>f.t>=pos.I-.1&&f.t<=pos.I+.16).map(f=>({t:f.t,a:pixels(f)}));
-  const time=leaveTime(balls,T,F,near);
-  return time!=null&&time-pos.I>=-.045&&time-pos.I<=.04?time:null;
+  for(const cells of balls){
+    const time=leaveTime([cells],T,F,near);
+    if(time==null)continue;
+    if(time-pos.I<-.045||time-pos.I>.04)return null;
+    const mean=f=>cells.reduce((sum,i)=>sum+f(i),0)/cells.length;
+    return {time,x:(mean(i=>i%w)+.5)/h,y:(y+mean(i=>Math.floor(i/w))+.5)/h};
+  }
+  return null;
 }
 
 function clubStart(frames,pos,view,poseStart){
@@ -232,7 +238,7 @@ async function processSwing(track,video,duration,progress,signal){
     const visual=view0!=='slant'?clubStart(frames,pos,view0,start):null;
     const finalStart=visual!=null?Math.min(visual,start??pos.A):start;
     const hit=contact(frames,pos,nearest(good,pos.A));
-    pos.I=hit??pos.I+.01;
+    pos.I=hit?.time??pos.I+.01;
     if(finalStart!=null)pos.A=Math.min(finalStart,pos.A);
     const keys={},mirror={},original={};
     for(const k of 'ABTIF'){
@@ -247,10 +253,10 @@ async function processSwing(track,video,duration,progress,signal){
     const view=findView(original.A.p);
     if(view==='slant')throw Error('카메라 각도가 비스듬합니다. 후방은 공과 타깃 선과 나란히, 정면은 가슴을 마주 보고 다시 찍어 주세요.');
     const ghost=read(original.A.image,pos.A,false,true).ghost;
-    const after=frames.filter(s=>s.t>=pos.F&&s.t<=pos.F+.6),reflected=[];
-    for(const f of after){
+    const verify=frames.filter(s=>(s.t>=pos.F&&s.t<=pos.F+.6)||(view==='dtl'&&s.t>=pos.A&&s.t<=pos.I)),reflected=[];
+    for(const f of verify){
       reflected.push(read(f.image,f.t,true));
-      if(reflected.length%4===1)await update('좌우 반전 교차 확인 중',.82+.17*reflected.length/after.length,f.image);
+      if(reflected.length%4===1)await update('좌우 반전 교차 확인 중',.82+.17*reflected.length/verify.length,f.image);
     }
     const reliable=Object.fromEntries(Object.keys(pos).map(k=>[k,agrees(original[k],mirror[k])]));
     const first=measure(view,original,frames);
@@ -259,14 +265,14 @@ async function processSwing(track,video,duration,progress,signal){
     for(const c of items){
       // 피니시의 발목을 서로 다른 발로 읽은 경우 평균값을 표시하지 않는다.
       const footMismatch=c.id==='stand' && c.hi-c.lo>2*c.error;
-      if(!reliable.A||!reliable[c.at]||footMismatch){
+      if(!reliable.A||!reliable[c.at]||(c.id==='ott'&&!reliable.T)||footMismatch){
         c.state='unread';c.v=null;c.reason='doubt';
-      }else if(c.v==null)c.reason=c.id==='hold'?'short':(['ee','deep'].includes(c.id)&&Math.abs(original.A.p[27].x-original.A.p[28].x)>.09*body(original.A.p).len?'slant':'clothes');
+      }else if(c.v==null)c.reason=['ott','depth'].includes(c.id)?'hands':c.id==='hold'?'short':(['ee','deep'].includes(c.id)&&Math.abs(original.A.p[27].x-original.A.p[28].x)>.09*body(original.A.p).len?'slant':'clothes');
     }
     const fps=Math.round(1/median(frames.slice(1).map((s,i)=>s.t-frames[i].t)));
     const reads=[first,second].map(m=>Object.fromEntries(items.map(c=>[c.id,m[c.id]?.v??null])));
     done=true;
-    return {frames,keys,view,items,pos,reads,ghost,tempo:tempo(pos,finalStart),fps,ball:hit!=null};
+    return {...(view==="dtl"?guides(original.A,hit):{}),frames,keys,view,items,pos,reads,ghost,tempo:tempo(pos,finalStart),fps,ball:hit!=null};
   } finally {
 
     if(!done)release({frames});
@@ -276,4 +282,48 @@ export function release(clip){
   if(!clip)return;
   for(const f of clip.frames)f.image.width=0;
   if(clip.ghost)clip.ghost.width=0;
+}
+
+// Sample narrow dark or bright ridges on both sides of the projected shaft.
+export function guides(frame,hit){
+  const a=frame.points||body(frame.p),wr=handPt(frame),sign=wr.x>=a.hip.x?1:-1;
+  const feet=[29,30,31,32].map(i=>frame.p?.[i]);
+  const balance=feet.every(p=>p?.v>=.35)?
+    feet.reduce((x,p,i)=>x+p.x*(i<2?.05:.45),0):a.ank.x+sign*.12*a.len;
+  const ground=a.ank.y+.055*a.len;
+  const knee=frame.p?(frame.p[25].y+frame.p[26].y)/2:(a.hip.y+ground)/2;
+  let shaftSource='ball',end=hit;
+  if(!hit||hit.y<=wr.y){
+    const image=frame.image,h=image.height,w=image.width,ctx=canvas(w,h).getContext('2d');
+    ctx.drawImage(image,0,0);
+    const data=ctx.getImageData(0,0,w,h).data;
+    const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+    const lumaPx=(px,py)=>{
+      const k=4*(clamp(py,0,h-1)*w+clamp(px,0,w-1));
+      return (77*data[k]+150*data[k+1]+29*data[k+2])>>8;
+    };
+    const luma=(x,y)=>lumaPx(Math.round(x*h),Math.round(y*h));
+    let best=0,angle=52;
+    for(let deg=38;deg<=66;deg++){
+      let dark=0,bright=0;
+      const tan=Math.tan(deg*Math.PI/180);
+      for(let i=5;i<=28;i++){
+        const y=wr.y+(ground-wr.y)*i/30,x=wr.x+sign*(y-wr.y)/tan,d=.014*a.len;
+        if(x>d&&x+d<w/h){
+          const px=Math.round(x*h),py=Math.round(y*h);
+          const c0=lumaPx(px-1,py),c1=lumaPx(px,py),c2=lumaPx(px+1,py);
+          const cMin=Math.min(c0,c1,c2),cMax=Math.max(c0,c1,c2);
+          const lL=luma(x-d,y),lR=luma(x+d,y);
+          if(Math.min(lL,lR)-cMin>14)dark++;
+          if(cMax-Math.max(lL,lR)>14)bright++;
+        }
+      }
+      const score=Math.max(dark,bright);
+      if(score>best&&score>=13){best=score;angle=deg}
+    }
+    shaftSource=best?'scan':'est';
+    end={x:wr.x+sign*(ground-wr.y)/Math.tan(angle*Math.PI/180),y:ground};
+  }
+  const y=a.head.y-.07*a.len;
+  return {shaftSource,shaft:[end,{x:wr.x+(y-wr.y)*(end.x-wr.x)/(end.y-wr.y),y}],balance,knee,ground};
 }

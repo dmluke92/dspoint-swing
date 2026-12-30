@@ -29,7 +29,7 @@ function header(){
   const {partial,measured,total,unread}=S.coverage;
   const subtitle=partial?`측정 제외 ${unread}개 · 다시 촬영 권장`:`${sig(state)} ${label}`;
   const tile=partial?`<b>${measured}/${total}</b>`:state==='stable'?ic('chk'):'<b class="num">'+val(id,v)+'</b>';
-  $('#bugM').innerHTML=$('#bugD').innerHTML=`<div class="bug ${partial?'unread':state}"><div class="tile">${tile}</div><div class="what"><h1 tabindex="-1">${title()}</h1><p>${subtitle}</p></div></div>`;
+  $('#bugM').innerHTML=$('#bugD').innerHTML=`<div class="bug ${partial?'unread':state}"><div class="tile">${tile}</div><div class="what"><span class="focusLabel">#1 먼저 볼 곳</span><h1 tabindex="-1">${title()}</h1><p>${subtitle}</p></div></div>`;
 }
 const facts=entries=>'<dl class="facts">'+entries.map(([key,value])=>'<div><dt>'+key+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
 function link(){
@@ -46,7 +46,7 @@ function link(){
   $('#secLink').innerHTML=`<h2>${r.concern_prefix}</h2>
    <div class="chips" role="radiogroup" aria-label="${C.start.concern_label}">${radios('c1',[C.concerns.find(c=>c.id==='all'),...C.concerns.filter(c=>c.id!=='all')],S.concern,'short')}</div>
    <div class="link"><div><p class="lead">${body}</p><p class="small">${r.cause_line}</p><br>${band(S.first)}</div>
-    ${facts([...intro,['볼 수 없는 것',c.app_cannot],[r.self_check_label,it.self_check]])}</div>
+    ${facts([...intro,['볼 수 없는 것',['ott','depth'].includes(id)?'2D 손 궤도 추정입니다. 클럽 페이스, 패스, 구질은 판정할 수 없습니다.':c.app_cannot],[r.self_check_label,it.self_check]])}</div>
     ${state==='borderline'?`<aside class="holdbox"><strong>${C.states.borderline.action}</strong><p>${C.states.borderline.action_note}</p></aside>`:''}
     ${state==='unread'?'':drill}`;
 }
@@ -120,7 +120,7 @@ document.addEventListener('click',async e=>{
 export function refresh(){
   S.first=primary(S.clip.items,concern().priority[S.clip.view]);
   S.coverage=coverage(S.clip.items,concern().priority[S.clip.view]);
-  header();link();drawMedia();drawAsk();drawCard();
+  header();summary();link();drawMedia();drawAsk();drawCard();
   historyPanel($('#secLog'),S.clip.view,S.first.id,S.club);
 }
 export function result(){
@@ -138,3 +138,28 @@ let askSeen=false;
 export function dockCheck(){$('#dock').classList.toggle('off',$('#result').hidden||askSeen||scrollY<260)}
 new IntersectionObserver(e=>{askSeen=e[0].isIntersecting;dockCheck()}).observe($('#ask'));
 addEventListener('scroll',dockCheck,{passive:true});
+function summary(){
+  const {items,view,tempo}=S.clip,priority=concern().priority[view];
+  const groups=view==='dtl'?
+    [['플레인·손 궤도','ott','depth'],['자세·척추','bendT','bend','tall','flat'],['엉덩이·균형','deep','ee','rise','hold']]:
+    [['셋업·머리','level','drift','rsa'],['체중·중심','sway','hang','stand'],['임팩트 팔','arm']];
+  const cards=groups.map(([label,...ids])=>{
+    const c=primary(items.filter(i=>ids.includes(i.id)),priority);
+    return `<button data-jump="${c.at}"><b>${label}</b>${sig(c.state,c.v==null?'측정 제외':C.items[c.id].name+' '+val(c.id,c.v))}</button>`;
+  });
+  cards.push(`<button data-jump="T"><b>스윙 템포</b><span class="ratio">${tempo?'◷ '+ratio(tempo)+' : 1':'— 측정 제외'}</span></button>`);
+  const more=items.filter(i=>i.id!==S.first.id&&['flag','borderline'].includes(i.state)),chips=[];
+  while(more.length&&chips.length<2){
+    const c=primary(more,priority);
+    more.splice(more.indexOf(c),1);
+    chips.push(`<button data-jump="${c.at}">${chips.length+2} · ${C.items[c.id].name}</button>`);
+  }
+  $('#secSummary').innerHTML='<h2>이번 스윙 핵심 요약</h2><div class="summaryGrid">'+cards.join('')+'</div>'+
+    (chips.length?'<p class="small">먼저 볼 곳 외 같이 볼 곳</p><div class="extraChecks">'+chips.join('')+'</div>':'');
+}
+$('#secSummary').onclick=e=>{
+  const b=e.target.closest('[data-jump]');if(!b)return;
+  S.on.guide=S.on.path=true;
+  drawCtl();seek(S.clip.keys[b.dataset.jump]);
+  if(innerWidth<900)$('.screen').scrollIntoView({block:'start'});
+};

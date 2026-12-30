@@ -1,4 +1,5 @@
-import {CHECKS,ERR} from '../engine/geometry.mjs';
+import {guides} from '../engine/analyze.mjs';
+import {CHECKS,ERR,plane} from '../engine/geometry.mjs';
 
 async function load(src){
   const image=new Image();
@@ -11,19 +12,23 @@ async function clip(m,name){
     for(const field of ['wr','ank','sh','head','hip']){
       const [x,y]=m.track[field][i];points[field]={x:x*m.w/m.h,y};
     }
+    points.torso=Math.hypot(points.sh.x-points.hip.x,points.sh.y-points.hip.y);
     points.len=Math.hypot(points.head.x-points.ank.x,points.head.y-points.ank.y);
     frames.push({image,t:i/30,points,edge:{l:m.track.edge[i]*m.w/m.h}});
   }
   const pos=Object.fromEntries(Object.entries(m.keys).map(([key,i])=>[key,frames[i].t]));
   // Phase 2 실측 예시 두 편. 시안용 가상 안정 사례와 일지는 가져오지 않는다.
   const values=name==='A'?[59,148,1,66,4,0,5,1,-7,null]:[59,151,0,59,2,null,9,null,-8,null];
+  const {A,T,I}=m.keys,a=frames[A].points;
+  const extra=plane(frames,frames[A],frames[T],frames[I],a.wr.x>=a.hip.x?1:-1);
+  values.push(extra.ott?.v??null,extra.depth.v);
   const items=CHECKS.dtl.map((c,i)=>{
     const v=values[i],error=ERR[c.id];
     const state=v==null?'unread':error==null?(v<c.soft?'stable':'borderline'):
       v>c.soft+error?'flag':v<c.soft-error?'stable':'borderline';
     return {...c,v,state,error,reason:c.id==='hold'?'short':'slant'};
   });
-  return {frames,keys:m.keys,pos,items,view:'dtl',fps:30,ghost:await load(m.ghost),tempo:m.tempo,demo:true};
+  return {...guides(frames[A]),frames,keys:m.keys,pos,items,view:'dtl',fps:30,ghost:await load(m.ghost),tempo:m.tempo,demo:true};
 }
 export async function examples(progress=()=>{}){
   progress('예시를 여는 중',.15);
