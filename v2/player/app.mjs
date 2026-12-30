@@ -60,7 +60,7 @@ async function run(file,second=false,autoCompare=false){
   show('busy');progress(file?'영상을 여는 중':'예시를 여는 중',0);
   const awake=navigator.wakeLock?.request('screen').catch(()=>null);
   try{
-    const [clip,other]=file?[await analyze(file,progress,signal),null]:await examples(progress);
+    const [clip,other]=file?[await analyze(file,progress,signal,S.club),null]:await examples(progress);
     if(signal.aborted){release(clip);release(other);return}
     if(second){
       if(clip.view!==S.clip.view){release(clip);throw Error(C.journal.mixed_view)}

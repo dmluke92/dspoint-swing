@@ -18,29 +18,34 @@ function track(samples) {
   const ok = samples.filter(usable);
   if (ok.length < 8) return null;
   const T = median(ok.map(s => body(s.p).torso));
-  return ok.map(s => { const b = body(s.p); return {t: s.t, h: (b.hip.y - b.wr.y) / T, x: b.wr.x / T, y: b.wr.y / T, bx: b.hip.x / T}; });
+  return ok.map(s => {
+    const b = body(s.p), w = handPt(s);
+    return {t: s.t, h: (b.hip.y - w.y) / T, x: w.x / T, y: w.y / T, bx: b.hip.x / T,
+      len: b.len, hx: b.hip.x, av: Math.max(s.p[27].v, s.p[28].v)};
+  });
 }
 const HIGH = .55, LOW = .4;
 
-// 한 장면만 튄 값을 지운다. 손이 가려져 앞뒤 장면이 빠진 곳은 진짜 임팩트일 수 있어 그대로 둔다
+// 한 장면만 튄 값을 지운다. 30~60fps 정밀 구간만 적용해 10~15fps 거친 스캔의 임팩트 최저점을 보존한다
 const smooth = k => k.map((s, i) => {
-  const w = k.slice(Math.max(0, i - 1), i + 2).filter(q => Math.abs(q.t - s.t) < .1);
+  const w = k.slice(Math.max(0, i - 1), i + 2).filter(q => Math.abs(q.t - s.t) < .055);
   if (w.length < 3) return s;
   return {...s, h: median(w.map(q => q.h)), x: median(w.map(q => q.x)), y: median(w.map(q => q.y))};
 });
 
-/* 마지막 풀스윙을 고른다(연습 스윙 뒤에 실제로 치는 경우가 많다) */
+/* 실제 풀스윙을 고른다(연습 스윙 뒤 본 스윙은 본 스윙 우선, 카메라로 걷기·손 흔들기 차단) */
 function findSwing(samples) {
   const raw = track(samples);
-  // 손목이 한 장면만 튀는 일이 있어 고른 값으로 먼저 찾고, 너무 빨라 못 찾으면 원래 값으로 본다
-  return raw && (pickSwing(smooth(raw)) || pickSwing(raw));
+  if (!raw) return null;
+  const dt = raw.length > 2 ? median(raw.slice(1).map((s, i) => s.t - raw[i].t)) : .1;
+  return dt < .055 ? (pickSwing(smooth(raw)) || pickSwing(raw)) : pickSwing(raw);
 }
 function pickSwing(k) {
   const runs = [];                             // 손이 높은 구간들
   k.forEach((s, i) => {
     if (s.h < HIGH) return;
     const r = runs[runs.length - 1];
-    if (r && !k.slice(r.b, i).some(q => q.h < LOW)) r.b = i; else runs.push({a: i, b: i});
+    if (r && !k.slice(r.b, i).some(q => q.h < .46)) r.b = i; else runs.push({a: i, b: i});
   });
   const found = [];
   for (let n = 1; n < runs.length; n++) {
@@ -49,15 +54,35 @@ function pickSwing(k) {
     const start = k[A.a].t, rise = A.a && up.t - k[A.a - 1].t;
     // 톱에서 잠깐 머물면 가장 높은 순간이 잴 때마다 달라진다. 톱을 떠나는 때부터 내려온 시간을 센다
     const leave = k.slice(A.a, A.b + 1).filter(s => s.h > up.h - .15).pop();
-    // 어드레스에서 올라온 적이 있고, 올라간 것보다 훨씬 천천히 내려오지 않아야 한다(피니시 뒤에 클럽을 내리는 동작을 거른다)
-    if (!k.slice(0, A.a).some(s => s.h < LOW) || dip.t - leave.t > rise * 1.6 + .2) continue;
+    const finWin = k.slice(F.a, F.b + 1).filter(s => s.t <= dip.t + 1.4);
+    const finPeak = finWin.length ? finWin.reduce((m, s) => s.h > m.h ? s : m) : k[F.a];
+    // 1) 어드레스에서 올라온 적이 있어야 함
+    if (!k.slice(0, A.a).some(s => s.h < LOW)) continue;
+    // 2) 현실적 다운스윙·팔로우스루 시간(9초 가짜 스윙, 화면 보다 폰 끄기 동작 차단)
+    const downDur = dip.t - leave.t, upDur = k[F.a].t - dip.t;
+    if (downDur > rise * 1.6 + .25 || downDur > 1.15 || upDur > .95) continue;
+    // 3) 풀스윙 수직 진폭(가슴 높이 손 흔들기·폰 터치 차단)
+    const downAmp = up.h - dip.h, upAmp = finPeak.h - dip.h;
+    if (up.h < .80 || finPeak.h < .72 || downAmp < .65 || upAmp < .55) continue;
+    // 4) 제자리 스윙 여부(카메라로 걸어오기·프레임 이탈 차단)
+    const seg = k.filter(s => s.t >= Math.max(0, start - .3) && s.t <= Math.min(finPeak.t, dip.t + .9));
+    if (seg.length >= 3 && seg[0].len != null) {
+      const lens = seg.map(s => s.len).sort((a, b) => a - b);
+      const medL = lens[lens.length >> 1];
+      if (lens[lens.length - 1] / Math.max(1e-3, lens[0]) > 1.38) continue;
+      const medX = median(seg.map(s => s.hx));
+      if (Math.max(...seg.map(s => Math.abs(s.hx - medX))) > .42 * medL) continue;
+      if (seg.filter(s => s.av >= .25).length / seg.length < .55) continue;
+    }
     const down = k.filter(s => s.t >= up.t && s.t <= dip.t);
     const drop = Math.max(...down.map((s, i) => i ? (down[i - 1].h - s.h) / Math.max(.03, s.t - down[i - 1].t) : 0));
-    found.push({top: up.t, impact: dip.t, highFrom: start, finishFrom: k[F.a].t, drop});
+    const score = drop * Math.min(1.6, downAmp) * Math.min(1.6, upAmp);
+    found.push({top: up.t, impact: dip.t, highFrom: start, finishFrom: k[F.a].t, drop, downAmp, upAmp, score});
   }
-  // 다운스윙은 손이 가장 빨리 내려오는 동작이다. 피니시 뒤에 클럽을 내리는 느린 동작은 뺀다
-  const fastest = Math.max(...found.map(s => s.drop));
-  return found.filter(s => s.drop > fastest * .5).pop() || null;
+  if (!found.length) return null;
+  const bestScore = Math.max(...found.map(s => s.score));
+  const bestAmp = Math.max(...found.map(s => s.downAmp));
+  return found.filter(s => s.score > bestScore * .5 && s.downAmp > bestAmp * .7).pop() || null;
 }
 
 
@@ -125,10 +150,14 @@ function leaveTime(balls, T, F, frames) {
   return null;
 }
 
-/* 찾은 장면이 말이 되는지: 어드레스와 임팩트에서는 손이 내려와 있고 톱에서는 올라가 있다 */
+/* 찾은 장면이 말이 되는지: 어드레스와 임팩트에서는 손이 내려와 있고 톱·피니시는 올라가 있으며 카메라 거리 급변이 없다 */
 function plausible(key) {
-  const h = k => { const b = body(key[k].p); return (b.hip.y - b.wr.y) / b.torso; };
-  return h('A') < HIGH && h('I') < HIGH && h('T') > Math.max(h('A'), h('I')) + .3;
+  const h = k => { const b = body(key[k].p), w = handPt(key[k]); return (b.hip.y - w.y) / b.torso; };
+  const base = Math.max(h('A'), h('I'));
+  const lens = ['A', 'T', 'I'].map(k => body(key[k].p).len);
+  const finOk = !key.F?.p || h('F') > base + .35;
+  return h('A') < HIGH && h('I') < HIGH && h('T') > base + .55 && finOk &&
+    Math.max(...lens) / Math.max(1e-3, Math.min(...lens)) < 1.35;
 }
 
 /* 정면이면 어깨가 넓게, 후방이면 겹쳐 보인다. */

@@ -8,25 +8,27 @@ function contact(frames,pos,a) {
   const h=Math.round(a.image.height*scale), w=Math.round(a.image.width*scale);
   const y=Math.max(0,Math.floor((ank.y-.18*len)*h)), height=Math.min(h-y,Math.ceil(.5*len*h));
   if(height<1)return null;
-  const x=canvas(w,height).getContext('2d',{willReadFrequently:true});
-  const pixels=f=>{
-    x.drawImage(f.image,0,-y,w,h);
-    const data=x.getImageData(0,0,w,height).data,out=new Uint8Array(w*height);
-    for(let i=0;i<out.length;i++)out[i]=data[i*4];
-    return out;
-  };
-  const [P,T,F,G]=[pos.T-.2,pos.T,pos.I+.3,pos.F].map(t=>pixels(nearest(frames,t)));
-  const balls=findBalls(P,T,F,G,w,height,len*h*.025);
-  if(!balls.length)return null;
-  const near=frames.filter(f=>f.t>=pos.I-.1&&f.t<=pos.I+.16).map(f=>({t:f.t,a:pixels(f)}));
-  for(const cells of balls){
-    const time=leaveTime([cells],T,F,near);
-    if(time==null)continue;
-    if(time-pos.I<-.045||time-pos.I>.04)return null;
-    const mean=f=>cells.reduce((sum,i)=>sum+f(i),0)/cells.length;
-    return {time,x:(mean(i=>i%w)+.5)/h,y:(y+mean(i=>Math.floor(i/w))+.5)/h};
-  }
-  return null;
+  const tmp=canvas(w,height),x=tmp.getContext('2d',{willReadFrequently:true});
+  try{
+    const pixels=f=>{
+      x.drawImage(f.image,0,-y,w,h);
+      const data=x.getImageData(0,0,w,height).data,out=new Uint8Array(w*height);
+      for(let i=0;i<out.length;i++)out[i]=data[i*4];
+      return out;
+    };
+    const [P,T,F,G]=[pos.T-.2,pos.T,pos.I+.3,pos.F].map(t=>pixels(nearest(frames,t)));
+    const balls=findBalls(P,T,F,G,w,height,len*h*.025);
+    if(!balls.length)return null;
+    const near=frames.filter(f=>f.t>=pos.I-.1&&f.t<=pos.I+.16).map(f=>({t:f.t,a:pixels(f)}));
+    for(const cells of balls){
+      const time=leaveTime([cells],T,F,near);
+      if(time==null)continue;
+      if(time-pos.I<-.055||time-pos.I>.05)continue;
+      const mean=f=>cells.reduce((sum,i)=>sum+f(i),0)/cells.length;
+      return {time,x:(mean(i=>i%w)+.5)/h,y:(y+mean(i=>Math.floor(i/w))+.5)/h};
+    }
+    return null;
+  }finally{tmp.width=0}
 }
 
 function clubStart(frames,pos,view,poseStart){
@@ -44,7 +46,7 @@ function clubStart(frames,pos,view,poseStart){
   const x1=clamp(Math.round((view==='dtl'?(ballDir>0?bA.wr.x+.55*bA.len:bA.hip.x+.10*bA.len):bA.wr.x+.48*bA.len)*H),x0+1,W-1);
   const y0=clamp(Math.round((bA.wr.y-.10*bA.len)*H),0,H-2);
   const y1=clamp(Math.round((bA.ank.y+.12*bA.len)*H),y0+1,H-1);
-  const ctx=canvas(W,H).getContext('2d',{willReadFrequently:true});
+  const tmp=canvas(W,H),ctx=tmp.getContext('2d',{willReadFrequently:true});
   const gray=img=>{
     ctx.drawImage(img,0,0,W,H);
     const d=ctx.getImageData(0,0,W,H).data,o=new Uint8Array(W*H);
@@ -52,6 +54,7 @@ function clubStart(frames,pos,view,poseStart){
     return o;
   };
   const grays=win.map(f=>({t:f.t,g:gray(f.image)}));
+  tmp.width=0;
   const dtStep=median(win.slice(1).map((f,i)=>f.t-win[i].t));
   if(!Number.isFinite(dtStep)||dtStep<=0)return null;
   const lag=Math.max(1,Math.round(.09/dtStep));
@@ -149,7 +152,7 @@ async function* sample(video,height,times,signal){
   }
 }
 
-export async function analyze(file,progress=()=>{},signal){
+export async function analyze(file,progress=()=>{},signal,club='iron'){
   if(globalThis.VideoDecoder){
     const input=new Input({source:new BlobSource(file),formats:ALL_FORMATS});
     try{
@@ -159,7 +162,7 @@ export async function analyze(file,progress=()=>{},signal){
         if(track&&await track.canDecode())duration=await input.computeDuration();
       }catch{ /* 컨테이너 판독 실패 시 브라우저 디코더로 재시도 */ }
       if(Number.isFinite(duration)){
-        try{return await processSwing(track,null,duration,progress,signal)}
+        try{return await processSwing(track,null,duration,progress,signal,club)}
         catch(e){if(!(e instanceof DecodeError))throw e}
       }
     }finally{input.dispose()}
@@ -176,7 +179,7 @@ export async function analyze(file,progress=()=>{},signal){
       video.currentTime=1e7;
       await changed;
     }
-    return await processSwing(null,video,video.duration,progress,signal);
+    return await processSwing(null,video,video.duration,progress,signal,club);
   }finally{
     video.pause();
     video.removeAttribute('src');
@@ -186,7 +189,7 @@ export async function analyze(file,progress=()=>{},signal){
   }
 }
 
-async function processSwing(track,video,duration,progress,signal){
+async function processSwing(track,video,duration,progress,signal,club='iron'){
   const displayHeight=track?.displayHeight??video.videoHeight;
   const aspect=(track?.displayWidth??video.videoWidth)/displayHeight;
   const frames=[];
@@ -272,7 +275,7 @@ async function processSwing(track,video,duration,progress,signal){
     const fps=Math.round(1/median(frames.slice(1).map((s,i)=>s.t-frames[i].t)));
     const reads=[first,second].map(m=>Object.fromEntries(items.map(c=>[c.id,m[c.id]?.v??null])));
     done=true;
-    return {...(view==="dtl"?guides(original.A,hit):{}),frames,keys,view,items,pos,reads,ghost,tempo:tempo(pos,finalStart),fps,ball:hit!=null};
+    return {...(view==="dtl"?guides(original.A,hit,club):{}),frames,keys,view,items,pos,reads,ghost,tempo:tempo(pos,finalStart),fps,ball:hit!=null};
   } finally {
 
     if(!done)release({frames});
@@ -280,50 +283,83 @@ async function processSwing(track,video,duration,progress,signal){
 }
 export function release(clip){
   if(!clip)return;
-  for(const f of clip.frames)f.image.width=0;
-  if(clip.ghost)clip.ghost.width=0;
+  const free=img=>{if(!img)return;if('src'in img)img.src='';else img.width=0};
+  for(const f of clip.frames)free(f.image);
+  free(clip.ghost);
 }
 
-// Sample narrow dark or bright ridges on both sides of the projected shaft.
-export function guides(frame,hit){
+// 2D-offset thin-rod Radon shaft scan -> ball contact -> club-angle fallback.
+export function guides(frame,hit,club='iron'){
   const a=frame.points||body(frame.p),wr=handPt(frame),sign=wr.x>=a.hip.x?1:-1;
   const feet=[29,30,31,32].map(i=>frame.p?.[i]);
   const balance=feet.every(p=>p?.v>=.35)?
     feet.reduce((x,p,i)=>x+p.x*(i<2?.05:.45),0):a.ank.x+sign*.12*a.len;
   const ground=a.ank.y+.055*a.len;
   const knee=frame.p?(frame.p[25].y+frame.p[26].y)/2:(a.hip.y+ground)/2;
-  let shaftSource='ball',end=hit;
-  if(!hit||hit.y<=wr.y){
-    const image=frame.image,h=image.height,w=image.width,ctx=canvas(w,h).getContext('2d');
+  const fpts=frame.p?[17,18,19,20].map(i=>frame.p[i]).filter(p=>p?.v>=.35):[];
+  const grip=fpts.length?{
+    x:wr.x*.45+(fpts.reduce((s,p)=>s+p.x,0)/fpts.length)*.55,
+    y:wr.y*.45+(fpts.reduce((s,p)=>s+p.y,0)/fpts.length)*.55
+  }:{x:wr.x+sign*.015*a.len,y:wr.y+.025*a.len};
+  const dy=ground-grip.y;
+  let best={score:0,deg:54,sx:grip.x};
+  if(frame.image?.width&&frame.image?.height&&dy>0){
+    const image=frame.image,h=image.height,w=image.width,tmp=canvas(w,h),ctx=tmp.getContext('2d',{willReadFrequently:true});
     ctx.drawImage(image,0,0);
     const data=ctx.getImageData(0,0,w,h).data;
+    tmp.width=0;
     const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-    const lumaPx=(px,py)=>{
+    const L=(px,py)=>{
       const k=4*(clamp(py,0,h-1)*w+clamp(px,0,w-1));
       return (77*data[k]+150*data[k+1]+29*data[k+2])>>8;
     };
-    const luma=(x,y)=>lumaPx(Math.round(x*h),Math.round(y*h));
-    let best=0,angle=52;
-    for(let deg=38;deg<=66;deg++){
-      let dark=0,bright=0;
-      const tan=Math.tan(deg*Math.PI/180);
-      for(let i=5;i<=28;i++){
-        const y=wr.y+(ground-wr.y)*i/30,x=wr.x+sign*(y-wr.y)/tan,d=.014*a.len;
-        if(x>d&&x+d<w/h){
-          const px=Math.round(x*h),py=Math.round(y*h);
-          const c0=lumaPx(px-1,py),c1=lumaPx(px,py),c2=lumaPx(px+1,py);
-          const cMin=Math.min(c0,c1,c2),cMax=Math.max(c0,c1,c2);
-          const lL=luma(x-d,y),lR=luma(x+d,y);
-          if(Math.min(lL,lR)-cMin>14)dark++;
-          if(cMax-Math.max(lL,lR)>14)bright++;
+    const dPx=Math.max(4,Math.round(.014*a.len*h));
+    for(let oi=-4;oi<=4;oi++){
+      const sx=grip.x+sign*oi*.010*a.len;
+      for(let deg=36;deg<=66;deg++){
+        const rad=deg*Math.PI/180,tan=Math.tan(rad);
+        const ux=sign*Math.cos(rad),uy=Math.sin(rad),nx=-uy,ny=ux;
+        let dHits=0,bHits=0,dRun=0,bRun=0,dMaxR=0,bMaxR=0,dStr=0,bStr=0;
+        for(let i=4;i<=27;i++){
+          const y=grip.y+dy*i/30,xx=sx+sign*(y-grip.y)/tan;
+          const px=xx*h,py=y*h;
+          if(px<10||px>w-11||py<4||py>h-5)continue;
+          let cMin=255,cMax=0;
+          for(const s of [-1.2,0,1.2]){
+            const v=L(Math.round(px+nx*s),Math.round(py+ny*s));
+            if(v<cMin)cMin=v;
+            if(v>cMax)cMax=v;
+          }
+          const lL=L(Math.round(px-nx*dPx),Math.round(py-ny*dPx));
+          const lR=L(Math.round(px+nx*dPx),Math.round(py+ny*dPx));
+          const sideDiff=Math.abs(lL-lR);
+          const darkC=Math.min(lL,lR)-cMin;
+          const brightC=cMax-Math.max(lL,lR);
+          if(darkC>=10&&sideDiff<45){dHits++;dRun++;dStr+=Math.min(40,darkC);if(dRun>dMaxR)dMaxR=dRun}else dRun=0;
+          if(brightC>=10&&sideDiff<45){bHits++;bRun++;bStr+=Math.min(40,brightC);if(bRun>bMaxR)bMaxR=bRun}else bRun=0;
+        }
+        for(const [hits,run,str] of [[dHits,dMaxR,dStr],[bHits,bMaxR,bStr]]){
+          const score=hits>=12&&run>=6?hits*10+run*6+str*.25:0;
+          if(score>best.score)best={score,deg,sx};
         }
       }
-      const score=Math.max(dark,bright);
-      if(score>best&&score>=13){best=score;angle=deg}
     }
-    shaftSource=best?'scan':'est';
-    end={x:wr.x+sign*(ground-wr.y)/Math.tan(angle*Math.PI/180),y:ground};
+  }
+  let shaftSource,anchor,end;
+  if(best.score>0){
+    shaftSource='scan';
+    anchor={x:best.sx,y:grip.y};
+    end={x:best.sx+sign*dy/Math.tan(best.deg*Math.PI/180),y:ground};
+  }else if(hit&&hit.y>grip.y){
+    shaftSource='ball';
+    anchor=grip;
+    end=hit;
+  }else{
+    shaftSource='est';
+    const deg=club==='driver'?47:club==='wedge'?60:54;
+    anchor=grip;
+    end={x:grip.x+sign*dy/Math.tan(deg*Math.PI/180),y:ground};
   }
   const y=a.head.y-.07*a.len;
-  return {shaftSource,shaft:[end,{x:wr.x+(y-wr.y)*(end.x-wr.x)/(end.y-wr.y),y}],balance,knee,ground};
+  return {shaftSource,shaft:[end,{x:anchor.x+(y-anchor.y)*(end.x-anchor.x)/(end.y-anchor.y),y}],balance,knee,ground};
 }

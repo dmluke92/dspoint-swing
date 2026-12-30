@@ -136,7 +136,7 @@ function legend(){
   const L=C.player.legend,o=S.on,s=(c,t)=>`<span><i style="--c:${c}"></i>${t}</span>`,r=[];
   if(o.path)r.push(s('var(--sky)',L.back+' 손'),s('var(--lime)',L.down+' 손'));
   if(o.guide||o.ghost)r.push(s('#fff',L.ghost.replace('흰색: ','')));
-  if(o.guide&&S.clip.view==='dtl')r.push(s('#e8c66a',S.clip.shaftSource==='ball'?L.shaftBall:L.shaftEst),s('#c4b5fd',L.balance));
+  if(o.guide&&S.clip.view==='dtl')r.push(s('#e8c66a',S.clip.shaftSource!=='est'?L.shaftBall:L.shaftEst),s('#c4b5fd',L.balance));
   $('#leg').innerHTML=r.join('')+(o.compare?`<span>${C.player.compare_note}</span>`:o.ghost?`<span>${C.player.ghost_note}</span>`:'');
 }
 export function drawCtl(){

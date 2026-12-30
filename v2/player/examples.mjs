@@ -28,7 +28,7 @@ async function clip(m,name){
       v>c.soft+error?'flag':v<c.soft-error?'stable':'borderline';
     return {...c,v,state,error,reason:c.id==='hold'?'short':'slant'};
   });
-  return {...guides(frames[A]),frames,keys:m.keys,pos,items,view:'dtl',fps:30,ghost:await load(m.ghost),tempo:m.tempo,demo:true};
+  return {...guides(frames[A],null,'driver'),frames,keys:m.keys,pos,items,view:'dtl',fps:30,ghost:await load(m.ghost),tempo:m.tempo,demo:true};
 }
 export async function examples(progress=()=>{}){
   progress('예시를 여는 중',.15);
