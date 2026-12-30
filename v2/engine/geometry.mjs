@@ -209,7 +209,7 @@ function findView(p) {
 
 /* ───── 교과서 선으로 확인 (TPI 레벨 1 영상 진단선) ─────
    key[단계] = {p, edge:{l,r}}  edge = 골반 높이에서 몸 윤곽의 왼쪽·오른쪽 끝(x)
-   값은 어드레스 때 머리~발목 길이를 100으로 본 %. need 이상이어야 "보임"으로 본다.
+   값은 어드레스 때 머리~발목 길이를 100으로 본 %. 단일 진단에서 일반 항목은 need 이상, low 항목은 need 미만일 때 표시한다.
    임팩트 머리 높이 2%는 교재의 '2~3cm만 떠도 양성'(약 3cm), 나머지 need는 교과서 수치가 아니라 측정 흔들림을 넘기 위한 여유다.
    tall·knee·flat·arm은 %가 아니라 각도(°)다. 체형마다 정답이 달라서 누가 봐도 벗어난 값만 잡는다.
    soft: 교재 선에서 벗어나기는 했지만 문제라고 부르기엔 작은 값('조금'). bend는 교재의 척추 각도선(자세 상실)이다. */
@@ -246,11 +246,11 @@ export function plane(frames,A,T,I,ball){
     depth:{v:pc(x(T)-rawLine),evidence:{rawLine,shiftedLine,now:handPt(T).x,foot,anchor:'front'}}
   };
 }
-export const RULE_VERSION = 'v2.2-tpi';
+export const RULE_VERSION = 'v2.3-grip';
 export const ROLE = Object.freeze({
   sway:'verdict', hang:'verdict', rsa:'verdict',
   tall:'verdict', knee:'verdict', up:'verdict', flat:'verdict', bendT:'verdict',
-  deep:'verdict', rise:'verdict', ott:'verdict', depth:'verdict',
+  deep:'verdict', rise:'verdict', ott:'verdict', depth:'verdict', close:'verdict',
   drift:'reference', level:'reference', arm:'reference',
   bend:'verdict', ee:'verdict', hold:'reference', stand:'guide'
 });
@@ -279,7 +279,8 @@ const CHECKS = {
     {id: 'rise', at: 'I', name: '머리 높이', need: 2, soft: 1},
     {id: 'hold', at: 'F', name: '균형 잡고 서기', need: 8, soft: 4},
     {id:'ott',at:'I',name:'다운스윙 손 궤도',need:12,soft:7},
-    {id:'depth',at:'T',name:'톱 손 깊이',need:0,soft:-8}
+    {id:'depth',at:'T',name:'톱 손 깊이',need:0,soft:-8},
+    {id: 'close', at: 'A', name: '어드레스 그립 간격', need: 16.5, soft: 18.5, low: true}
   ]
 };
 const DEG = 180 / Math.PI;
@@ -304,6 +305,18 @@ function measure(view, key, samples = []) {
   }
   return results;
 }
+// 후방 어드레스의 그립 높이에서 허벅지 중심선까지의 수평 간격.
+function addressGap(A,a,square,ball,pc){
+  if(!square||!(Math.max(A.p[25].v,A.p[26].v)>=.35))return null;
+  const wr=handPt(A),fpts=[17,18,19,20].map(i=>A.p[i]).filter(p=>p?.v>=.35);
+  const avg=k=>fpts.reduce((s,p)=>s+p[k],0)/fpts.length;
+  const grip=fpts.length?{x:wr.x*.45+avg('x')*.55,y:wr.y*.45+avg('y')*.55}:wr;
+  const kneeMid=mid(A.p[25],A.p[26]);
+  const tFrac=(grip.y-a.hip.y)/Math.max(1e-4,kneeMid.y-a.hip.y);
+  const thighX=a.hip.x+tFrac*(kneeMid.x-a.hip.x);
+  return {v:pc((grip.x-thighX)*ball),pts:[{x:thighX,y:grip.y},grip],evidence:{baseline:[a.hip,kneeMid]}};
+}
+
 function measureRaw(view, key, samples) {
   const {A, B = {}, T, I, F = {}} = key, a = body(A.p), t = body(T.p), i = body(I.p), L = a.len, pc = v => v / L * 100;
   // 손에 들고 찍으면 화면이 움직인다. 그 구간에 땅에 붙어 있는 발목을 기준으로 어드레스 선을 옮긴다.
@@ -333,6 +346,7 @@ function measureRaw(view, key, samples) {
     const after = F.p ? samples.filter(s => usable(s) && s.t >= F.t && s.t <= F.t + .6).map(s => s.p[23].x + s.p[24].x - 2 * s.p[front].x) : [];
     return {
       ...plane(samples,A,T,I,ball),
+      close: addressGap(A,a,square,ball,pc),
       tall: {v: 90 - Math.atan2((a.sh.x - a.hip.x) * ball, a.hip.y - a.sh.y) * DEG, pts: [a.sh, a.hip]},
       knee: {v: angle(...leg), pts: leg},
       up: head(B),
@@ -382,12 +396,18 @@ function sameTwice(k, samples) {
 function diagnose(view, key, samples = []) {
   const read = measure(view, key, samples), sure = Object.fromEntries(Object.keys(key).map(k => [k, sameTwice(key[k], samples)]));
   const m = Object.fromEntries(CHECKS[view].filter(c => sure.A && sure[c.at]).map(c => [c.id, read[c.id]]));   // 어드레스가 기준이라 A가 틀리면 모두 모른다
-  return CHECKS[view].map(c => ({...c, ...(m[c.id] || {v: null}), doubt: !(sure.A && sure[c.at]), found: !!m[c.id] && m[c.id].v >= c.need, some: !!m[c.id] && m[c.id].v >= c.soft && m[c.id].v < c.need}));
+  return CHECKS[view].map(c => {
+    const item=m[c.id]||{v:null}, v=item.v;
+    const found=v!=null&&(c.low?v<c.need:v>=c.need);
+    const some=v!=null&&!found&&(c.low?v<=c.soft:v>=c.soft);
+    return {...c,...item,doubt:!(sure.A&&sure[c.at]),found,some};
+  });
 }
 
 // 후방 bend·bendT·ee·flat·ott는 40편의 원본과 반전 절대차 p90을 올림(° 또는 %p).
 // 임상 기준이 아닌 이 앱의 판독 여유다. 근거와 제외 사례는 tests/tpi_calib_report.md 참조.
-const ERR = {ott:5,depth:4,deep: 3, ee: 3, hold: null, sway: 1, hang: 1, tall: 2, knee: 5, up: 2, flat: 4, bendT: 2, bend: 3, rise: 3, level: 2, drift: 3, rsa: 1, arm: 6, stand: 3};
+// close는 고유 프로 39편 전체(39쌍)의 Δ p90 1.89%p를 올림. tests/grip_calib_report.md 참조.
+const ERR = {close:2,ott:5,depth:4,deep: 3, ee: 3, hold: null, sway: 1, hang: 1, tall: 2, knee: 5, up: 2, flat: 4, bendT: 2, bend: 3, rise: 3, level: 2, drift: 3, rsa: 1, arm: 6, stand: 3};
 
 /* 찍기 전 안내. p = 화면 높이를 1로 본 좌표, aspect = 화면 너비/높이. ok일 때만 "거리 맞음" */
 function frameTip(p, aspect) {

@@ -3,8 +3,12 @@ import {RULE_VERSION,verdictItems,roleOf,ERR, CHECKS, body, median, track, usabl
 export {RULE_VERSION, ROLE, roleOf, verdictItems} from './geometry.mjs';
 export const canCoach = item => roleOf(item?.id)==='verdict' && item.state==='flag';
 
-export function classify(v,lo,soft,error){
+export function classify(v,lo,soft,error,low=false,hi=lo){
   if(v==null)return 'unread';
+  if(low){
+    if(error!=null&&hi<soft-error)return 'flag';
+    return v<=soft?'borderline':'stable';
+  }
   if(error!=null&&lo>soft+error)return 'flag';
   return v>=soft?'borderline':'stable';
 }
@@ -18,8 +22,8 @@ export function decide(check, reads, error=ERR[check.id], strictMismatch=true) {
   if(strictMismatch && roleOf(check.id)==='verdict' && error!=null && hi-lo>2*error){
     return {...check,v:null,state:'unread',error,lo,hi,disagree:true,reason:'doubt'};
   }
-  const state=classify(v,lo,soft,error);
-  return {...check,v,error,state,lo,hi,disagree:state==='borderline'&&lo<soft};
+  const low=Boolean(check.low),state=classify(v,lo,soft,error,low,hi);
+  return {...check,v,error,state,lo,hi,disagree:state==='borderline'&&(low?hi>soft:lo<soft)};
 }
 
 export function consensus(view,measurements) {
@@ -60,12 +64,12 @@ function oldDecision(check,reads,strict){
   return {...item,state,disagree:state==='borderline'&&error!=null&&Math.abs(v-soft)>error};
 }
 export function replayDecision(view,rawPairs,{mode=RULE_VERSION,priority=[]}={}){
-  const current=mode===RULE_VERSION,sprint=mode==='sprint1';
+  const current=mode===RULE_VERSION||mode==='v2.2-tpi',sprint=mode==='sprint1';
   const pairs=Array.isArray(rawPairs)?Object.fromEntries(CHECKS[view]
     .filter(c=>rawPairs.some(m=>Object.hasOwn(m,c.id))).map(c=>[c.id,rawPairs.map(m=>m[c.id])])):rawPairs;
-  const items=CHECKS[view].filter(c=>pairs[c.id]!=null).map(c=>{
+  const items=CHECKS[view].filter(c=>pairs[c.id]!=null&&(c.id!=='close'||mode===RULE_VERSION||mode==='saved')).map(c=>{
     const p=pairs[c.id],reads=Array.isArray(p)?p:p.reads??[p.read0,p.read1];
-    const item={...(current?decide(c,reads):oldDecision(c,reads,sprint)),reads};
+    const item={...(current||c.id==='close'?decide(c,reads):oldDecision(c,reads,sprint)),reads};
     if(p.state==='unread'||(c.id==='stand'&&item.hi-item.lo>2*item.error&&mode!=='saved'))
       return {...item,state:'unread',v:null};
     return mode==='saved'&&p.state?{...item,state:p.state,v:p.v}:item;

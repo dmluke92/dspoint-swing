@@ -27,10 +27,12 @@ async function clip(m,name){
   const values=name==='A'?[59,148,1,66,change(T),0,change(I),1,-7,null]:
     [59,151,0,59,change(T),null,change(I),null,-8,null];
   const extra=plane(frames,frames[A],frames[T],frames[I],ball);
-  values.push(extra.ott?.v??null,extra.depth.v);
+  // 예시 어드레스 이미지에서 원본과 반전을 다시 읽은 간격(%). 축약 track에는 무릎과 손끝이 없다.
+  const gripReads=name==='A'?[31.605126576184905,30.29981136335349]:[29.855649937420015,30.749279069488487];
+  values.push(extra.ott?.v??null,extra.depth.v,(gripReads[0]+gripReads[1])/2);
   const items=CHECKS.dtl.map((c,i)=>{
     const v=values[i],error=ERR[c.id];
-    const state=classify(v,v,c.soft,error);
+    const state=classify(v,v,c.soft,error,c.low,v);
     return {...c,v,state,error,reason:c.id==='hold'?'short':'slant'};
   });
   const keys={...m.keys,D:null},tD=exampleDownswing(frames,pos);

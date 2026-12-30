@@ -82,6 +82,11 @@ export function pane(x,m,i,ox,scale,o){
     }
     const dtl=m.view==='dtl',address=frames[k.A].p;
     line(x,[ref(a.hip),ref(dtl?a.head:a.sh)],'#fff',3,[8,7]);
+    if(dtl&&i===k.A){
+      const close=m.items.find(c=>c.id==='close');
+      if(['flag','borderline'].includes(close?.state)&&close.evidenceReads?.[0]?.pts)
+        line(x,close.evidenceReads[0].pts.map(point),col(tone[close.state]),4);
+    }
     if(dtl&&address){
       const [knee,ankle]=a.wr.x>=a.hip.x?[26,28]:[25,27];
       line(x,[a.hip,address[knee],address[ankle]].map(ref),'#ffffff99',1.5,[5,6]);

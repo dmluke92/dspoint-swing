@@ -414,7 +414,10 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
       const footMismatch=c.id==='stand' && c.hi-c.lo>2*c.error;
       if(!reliable.A||!reliable[c.at]||(c.id==='ott'&&!reliable.T)||footMismatch||c.reason==='doubt'){
         c.state='unread';c.v=null;c.reason='doubt';
-      }else if(c.v==null)c.reason=['ott','depth'].includes(c.id)?'hands':c.id==='hold'?'short':c.id==='rsa'?'slant':(['ee','deep'].includes(c.id)&&Math.abs(original.A.p[27].x-original.A.p[28].x)>SKEW / 100*body(original.A.p).len?'slant':'clothes');
+      }
+      if(c.id==='close'&&c.v==null){
+        c.reason=Math.abs(original.A.p[27].x-original.A.p[28].x)>SKEW/100*body(original.A.p).len?'slant':'doubt';
+      }else if(c.v==null&&!c.reason)c.reason=['ott','depth'].includes(c.id)?'hands':c.id==='hold'?'short':c.id==='rsa'?'slant':(['ee','deep'].includes(c.id)&&Math.abs(original.A.p[27].x-original.A.p[28].x)>SKEW / 100*body(original.A.p).len?'slant':'clothes');
     }
     const fps=Math.round(1/median(frames.slice(1).map((s,i)=>s.t-frames[i].t)));
     const reads=[first,second].map(m=>Object.fromEntries(items.map(c=>[c.id,m[c.id]?.v??null])));

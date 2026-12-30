@@ -76,7 +76,7 @@ export function historyPanel(panel,view,id,filter='all'){
       ${v.map((y,i)=>`<circle cx="${X(i)}" cy="${Y(y)}" r="${i===n-1?6:4}" fill="var(--ink)"/>`).join('')}
       ${text(24,150,day(measured[0]),'start')}${text(333,150,day(measured.at(-1)),'end')}
       ${text(34,Y(v[0])-10,val(id,v[0]))}${text(320,Y(v.at(-1))-10,val(id,v.at(-1)))}</svg>
-      <p class="small">${fill(j.range,{count:n})} · ${roleOf(id)==='reference'?'참고 기준':'자체 기준'} ${val(id,base)} ${err==null?'':' · '+j.band+' ±'+val(id,err)}</p></div>`);
+      <p class="small">${fill(j.range,{count:n})} · ${roleOf(id)==='reference'?'참고 기준':'자체 기준'} ${val(id,base)}${check.low?' 이상':''} ${err==null?'':' · '+j.band+' ±'+val(id,err)}</p></div>`);
   }else panel.insertAdjacentHTML('beforeend','<p>'+(n?j.empty:'이 방향에서 측정한 기록이 없습니다.')+'</p>');
   const ul=document.createElement('ul');
   ul.className='logs';

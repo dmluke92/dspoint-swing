@@ -14,11 +14,12 @@ function band(item){
   const reason=error==null&&state==='stable'?'기준선 안쪽이지만 허용 차이는 아직 확정되지 않았습니다.':
     disagree?'두 번 읽은 값이 기준선 양쪽으로 갈려 확정하지 않았습니다.':
     error==null&&state==='borderline'?C.states.borderline.error_unknown:
-    state==='borderline'?'기준선은 넘었지만 두 번 읽기 모두 확정 기준을 넘지는 못했습니다.':C.states[state].line;
+    state==='borderline'?borderReason(item):C.states[state].line;
   return `<figure class="band">
-    <p>측정 <b>${val(id,v)}</b>${readsText} · 자체 기준 ${val(id,soft)}</p>
+    <p>측정 <b>${val(id,v)}</b>${readsText} · 자체 기준 ${val(id,soft)}${item.low?' 이상':''}</p>
     <svg viewBox="0 -16 360 66" role="img" aria-label="${note}">
-      <text x="10" y="-2" font-size="14" fill="var(--soft)">← 안정</text>
+      ${item.low?'<text x="350" y="-2" text-anchor="end" font-size="14" fill="var(--soft)">안정 →</text>':
+        '<text x="10" y="-2" font-size="14" fill="var(--soft)">← 안정</text>'}
       <path d="M10 25H350" stroke="var(--line2)" stroke-width="2"/>
       ${error==null?'':`<rect x="${X(v-error)}" y="15" width="${X(v+error)-X(v-error)}" height="20" rx="3" fill="${color}" opacity=".35"/>`}
       <path d="M${X(soft)} 4V46" stroke="white" stroke-width="2" stroke-dasharray="4 3"/>
@@ -27,6 +28,7 @@ function band(item){
 }
 const borderReason=item=>item.disagree?'두 번 읽은 값이 기준선 양쪽으로 갈려 확정하지 않았습니다.':
   item.error==null?'판독 허용 차이를 아직 정하지 않아 확정하지 않았습니다.':
+  item.low?'기준보다 가깝지만 두 번 읽기 모두 확정 기준을 넘지는 못했습니다.':
   '기준선은 넘었지만 두 번 읽기 모두 확정 기준을 넘지는 못했습니다.';
 function readPlain({id,v,soft}){
   if(Number.isFinite(v)&&v<=0&&['sway','up','bend','bendT','ee','deep','ott'].includes(id))
@@ -142,7 +144,7 @@ function link(){
     <p class="small limitNote">${r.cause_line}</p>
     <div id="coaching">${coaching(item)}</div>
     <details class="metricDetail">
-      <summary>수치·허용 범위 자세히 보기 (측정 ${val(id,v)} · 기준 ${val(id,soft)})</summary>
+      <summary>수치·허용 범위 자세히 보기 (측정 ${val(id,v)} · 기준 ${val(id,soft)}${item.low?' 이상':''})</summary>
       <div class="link">${band(item)}${facts([...intro,['볼 수 없는 것',limit],[r.self_check_label,it.self_check]])}</div>
     </details>`;
 }
@@ -250,7 +252,7 @@ addEventListener('scroll',dockCheck,{passive:true});
 function summary(){
   const {items,view,tempo}=S.clip,priority=concern().priority[view];
   const groups=view==='dtl'?
-    [['플레인·손 궤도','ott','depth'],['자세·척추','bend','bendT','flat','tall','knee'],['머리·엉덩이','ee','rise','deep','up']]:
+    [['플레인·손 궤도','ott','depth'],['자세·척추','bend','bendT','flat','tall','knee','close'],['머리·엉덩이','ee','rise','deep','up']]:
     [['하체 이동','sway','hang'],['상체 축','rsa'],['참고 기록','drift','level','arm']];
   const cards=groups.map(([label,...ids])=>{
     const group=items.filter(i=>ids.includes(i.id));
