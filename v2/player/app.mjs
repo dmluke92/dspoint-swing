@@ -282,5 +282,13 @@ if(kakao){
 }
 start();
 if(document.documentElement){document.documentElement.dataset.swingReady='1';$('#bootHelp').hidden=true}
+const earlyTap=globalThis.earlyTap;
+if(earlyTap){
+  $('#toast').classList.remove('on');
+  // 파일 선택창은 터치 직후에만 열 수 있어, 시간이 지났으면 다시 눌러 달라고 안내한다.
+  const needsTouch=earlyTap.id==='pick'||earlyTap.id==='shoot'&&!cameraAvailable();
+  if(needsTouch&&navigator.userActivation?.isActive===false)toast('준비됐습니다. 한 번 더 눌러 주세요.');
+  else earlyTap.click();
+}
 try{S.log=await records();if(!S.clip)$('#logBadge').textContent=fill(C.start.journal_badge,{count:S.log.length})}
 catch{S.storageFailed=true}

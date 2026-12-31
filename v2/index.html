@@ -273,6 +273,14 @@
 <aside id="bootHelp" role="alert" hidden style="position:fixed;z-index:100;inset:auto 12px 15px;background:#19252c;color:white;padding:16px;border-radius:14px">스윙랩 준비가 늦어지고 있습니다. 카카오톡 메뉴에서 다른 브라우저로 열거나, 아래 주소를 복사해 Safari 또는 Chrome에 붙여 넣으세요.
 <input aria-label="스윙랩 주소" readonly style="display:block;width:100%;margin-top:10px;font-size:16px"></aside>
 <script>
+// 앱 준비 전에 누른 마지막 버튼을 기억했다가 app.mjs가 이어서 실행한다.
+document.getElementById('start').addEventListener('click',function(e){
+  var button=e.target.closest('button');
+  if(!button||document.documentElement.dataset.swingReady)return;
+  window.earlyTap=button;
+  var t=document.getElementById('toast');
+  t.textContent='준비 중입니다. 곧 열립니다.';t.classList.add('on');
+});
 if(/KAKAOTALK/i.test(navigator.userAgent))setTimeout(function(){
   var help=document.getElementById('bootHelp');
   if(!document.documentElement.dataset.swingReady){
