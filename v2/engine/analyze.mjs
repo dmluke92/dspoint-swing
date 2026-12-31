@@ -19,8 +19,8 @@ async function contact(frames,pos,a,originals) {
       for(let i=0;i<out.length;i++)out[i]=data[i*4];
       return out;
     };
-    const refs=[pos.T-.2,pos.T,pos.I+.3,pos.F].map(t=>nearest(frames,t));
-    const nearFrames=frames.filter(f=>f.t>=pos.I-.1&&f.t<=pos.I+.16);
+    const refs=[pos.T-.2,pos.T,pos.I+.3,pos.I+.55].map(t=>nearest(frames,t));
+    const nearFrames=frames.filter(f=>f.t>=pos.I-.16&&f.t<=pos.I+.16);
     const wanted=new Set([...refs,...nearFrames]),data=new Map();
     if(w*height*wanted.size>8*1024*1024)throw Error('장면 수가 너무 많습니다. 일반 속도 영상을 선택하세요.');
     for await(const [f,image] of originals(frames.filter(f=>wanted.has(f))))data.set(f,pixels(image));
@@ -31,7 +31,12 @@ async function contact(frames,pos,a,originals) {
     for(const cells of balls){
       const time=leaveTime([cells],T,F,near);
       if(time==null)continue;
-      if(time-pos.I<-.055||time-pos.I>.05)continue;
+      if(time-pos.I<-.085||time-pos.I>.05||time<=pos.T)continue;
+      // A vanished ball is only useful if the hands are down at that time.
+      const match=nearest(frames,time);
+      if(!usable(match))continue;
+      const b=body(match.p);
+      if((b.hip.y-handPt(match).y)/b.torso>.48)continue;
       const mean=f=>cells.reduce((sum,i)=>sum+f(i),0)/cells.length;
       return {time,x:(mean(i=>i%w)+.5)/h,y:(y+mean(i=>Math.floor(i/w))+.5)/h};
     }
@@ -406,8 +411,7 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
     }
     const fineSwings=findSwings(frames);
     const distance=q=>Math.abs(q.impact-swing.impact);
-    const sw=(options.swingImpact==null&&options.swingIndex==null?preferredSwing(fineSwings):
-      fineSwings.filter(q=>distance(q)<.45).sort((a,b)=>distance(a)-distance(b))[0])??swing;
+    const sw=fineSwings.filter(q=>distance(q)<.45).sort((a,b)=>distance(a)-distance(b))[0]??swing;
     const good=frames.filter(usable);
     if(good.length<10)throw Error('손이 가려져 동작을 구분하지 못했습니다. 두 손과 클럽이 잘 보이도록 밝은 곳에서 다시 찍어 주세요.');
     const {bClean,bHeight,...pos}=findPositions(frames,sw);
@@ -418,7 +422,7 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
     const visual=view0!=='slant'?await clubStart(frames,pos,view0,start,originals):null;
     const finalStart=visual!=null?Math.min(visual,start??pos.A):start;
     const hit=await contact(frames,pos,nearest(good,pos.A),originals);
-    pos.I=hit?.time??pos.I+.01;
+    pos.I=hit?.time??pos.I;
     if(finalStart!=null)pos.A=Math.min(finalStart,pos.A);
     const keys={},mirror={},original={};
     for(const k of 'ABTIF'){
@@ -487,7 +491,7 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
     const fps=Math.round(1/median(frames.slice(1).map((s,i)=>s.t-frames[i].t)));
     const reads=[first,second].map(m=>Object.fromEntries(items.map(c=>[c.id,m[c.id]?.v??null])));
     const evidenceReads=[first,second].map(m=>Object.fromEntries(items.map(c=>[c.id,m[c.id]?.evidence??null])));
-    Object.assign(clip,{ruleVersion:RULE_VERSION,evidenceReads,keys,view,items,pos,reads,tempo:tempo(pos,finalStart),fps,ball:hit!=null});
+    Object.assign(clip,{ruleVersion:RULE_VERSION,evidenceReads,keys,view,items,pos,reads,tempo:tempo(pos,finalStart,frames,!!hit),fps,ball:hit!=null});
     done=true;
     return clip;
   }finally{

@@ -114,5 +114,5 @@ $('#share').onclick=async()=>{
   const id=renderId,b=await png();
   if(!b||id!==renderId||$('#share').disabled)return;
   const f=new File([b],'swinglab.png',{type:'image/png'});if(!navigator.canShare?.({files:[f]}))return save();try{await navigator.share({files:[f]})}catch(e){if(id===renderId&&e.name!=='AbortError')save()}};
-$('#dockShare').onclick=()=>$('#secShare').scrollIntoView();
+$('#dockShare').onclick=()=>{$('#shareBox').open=true;$('#secShare').scrollIntoView()};
 

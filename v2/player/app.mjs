@@ -191,7 +191,7 @@ async function run(file,second=false,autoCompare=false){
     }
     discard();
     if(clip.demo){clip.previousClub=S.club;S.club='driver'}
-    S.clip=clip;S.other=other;S.previous=other?.tempo||S.log.slice().reverse().find(r=>r.view===clip.view&&clubGroup(r.club)===S.club&&r.ruleVersion===RULE_VERSION)?.tempo;
+    S.clip=clip;S.other=other;S.previous=other?other.tempo:S.log.slice().reverse().find(r=>r.view===clip.view&&clubGroup(r.club)===S.club&&r.ruleVersion===RULE_VERSION&&r.timingVersion===2)?.tempo;
     S.on={guide:true,path:true,ghost:false,compare:Boolean(autoCompare&&other)};S.speed=.25;
     S.photo=$('#photo').checked=false;
     checkAbort(signal);

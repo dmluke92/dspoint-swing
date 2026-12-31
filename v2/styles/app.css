@@ -417,10 +417,7 @@ dialog::backdrop{background:#000a}
 #drawTools summary{cursor:pointer;color:var(--soft);font-weight:700;line-height:2.5}
 #cv.marking{cursor:crosshair;touch-action:none}
 #drawHint:not(:empty){color:var(--lime)}
-#secLink .bodyCheck{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
-#secLink .pain{color:var(--flag);font-weight:700}
 #secLink .feel{margin-bottom:12px;color:var(--lime)}
-#secLink .feel b{display:block;font-size:.8125rem;color:var(--soft)}
 #secLink .holdbox{margin:16px 0 0}
 #result .ref{color:var(--soft);background:var(--s2);padding:3px 8px;border-radius:8px;font-size:.8125rem;font-weight:700;justify-self:start}
 #secSummary .refValues{font-size:.8rem;color:var(--soft)}
@@ -462,11 +459,10 @@ dialog::backdrop{background:#000a}
 .watchActions [data-proof]:hover{border-color:var(--ink)}
 .limitNote{margin-top:12px}
 #coaching>h3{margin-top:24px;font-size:1.125rem}
-#secLink .bodyCheck,.refBodyCheck{padding-top:12px;margin-top:10px;border-top:1px solid var(--line)}
 #secLink .holdbox{gap:6px;background:var(--s1);border-left:3px solid var(--edge)}
 #secLink .holdbox .btn{min-height:44px;width:fit-content;padding:0;color:var(--soft);background:none;text-decoration:underline;font-size:.9375rem}
 .refDrill,.metricDetail{margin-top:14px;border-top:1px solid var(--line)}
-.refDrill>summary,.metricDetail>summary,.detailsBox>summary,.tightDrill>summary{cursor:pointer;font-weight:700;line-height:1.5;padding:13px 0}
+.refDrill>summary,.metricDetail>summary,.detailsBox>summary{cursor:pointer;font-weight:700;line-height:1.5;padding:13px 0}
 .refDrill>summary{color:#e8c66a}
 .refDrillBody{padding:16px;margin-top:14px;border-radius:16px;border:1px dashed var(--line2)}
 .refDrillBody ol{padding-left:1.4em;margin-block:14px}
@@ -514,3 +510,17 @@ dialog::backdrop{background:#000a}
 #busy.slow{gap:12px;min-height:100svh;height:auto}
 #busy.slow canvas{max-height:32svh}
 #busy.slow #step{font-size:1.25rem}
+
+/* Keep the first result and the question together. */
+#secLink .watchbox{margin-top:0}
+.watchbox .btn,.metricDetail .btn{margin-top:12px;min-height:44px}
+#secLink .mainDrill>summary{color:var(--lime)}
+#secLink .mainDrill .drill{margin-top:0}
+#ask h2{font-size:1.18rem}
+#ask pre{margin-top:12px;line-height:1.6}
+#ask summary{cursor:pointer;padding-block:10px;color:var(--soft)}
+#ask .ask-btns{min-width:0}
+#ask .places{margin-bottom:12px}
+#ask .btn{white-space:normal;height:auto;padding-block:12px}
+#secDetails>.sec,#shareBox>.sec{padding-inline:0}
+.bug .phaseName{font-weight:800;font-size:clamp(1rem,3.8vw,1.375rem)}

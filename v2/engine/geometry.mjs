@@ -99,11 +99,65 @@ export function preferredSwing(found) {
 }
 
 
+// Use the end of a high pause only when the next motion is a sustained
+// descent. A sharp turn keeps its original apex. Heights use torso units.
+function transition(before,sw){
+  const rise=before.filter(s=>s.t>=sw.highFrom-.3);
+  const apex=rise.reduce((m,s)=>s.h>m.h?s:m);
+  let top=apex;
+  const high=rise.filter(s=>s.t>=apex.t);
+  for(let i=1;i<high.length;i++){
+    const q=high[i];
+    if(q.t-high[i-1].t>.095 || q.h<apex.h-.15)break;
+    if(q.t-apex.t<.11)continue;
+    const pre=high.slice(0,i).filter(r=>r.t>=q.t-.08);
+    const next=high.slice(i+1).filter(r=>r.t<=q.t+.12);
+    if(pre.length<2||next.length<2||next[0].t-q.t>.075)continue;
+    // A level stretch followed by a clear drop. Do not chase the
+    // descending hands to the bottom of the tolerance band.
+    if(Math.max(...pre.map(r=>r.h))-q.h>.045 || q.h<high[i-1].h-.025)continue;
+    if(q.h-next.at(-1).h>=.16 && next.every(r=>r.h<=q.h+.025))top=q;
+  }
+  return top;
+}
+
+// The first high, settled pose ends the swing. One wrist outlier should
+// neither restart the hold nor move the selection into a later step.
+function finishPose(k,impact){
+  const after=k.filter(s=>s.t>impact);
+  const first=after.findIndex(s=>s.h>=HIGH);
+  if(first<0)throw Error('피니시에서 손이 올라가는 장면을 찾지 못했습니다.');
+  const end=[];
+  for(const s of after.slice(first)){
+    if(s.t-after[first].t>1.05 || (end.length&&s.t-end.at(-1).t>.19))break;
+    if(s.h<LOW)break;
+    // Do not follow a player walking away after the high follow-through.
+    if(end.length && s.t>impact+.32 && Math.abs(s.hx-after[first].hx)>.13*after[first].len)break;
+    end.push(s);
+  }
+  const crest=end.findIndex((s,i)=>s.h>=.78&&end[i+1]?.h<=s.h&&s.t>=impact+.22);
+  const high=end.reduce((a,b)=>a.h>=b.h?a:b);
+  for(let i=0;i<end.length;i++){
+    const s=end[i];
+    if(s.t<impact+.22 || s.h<.72)continue;
+    const win=end.slice(i).filter(r=>r.t<=s.t+.17);
+    if(win.length<3||win.at(-1).t-s.t<.115||win.some((r,n)=>n&&r.t-win[n-1].t>.08))continue;
+    const x=median(win.map(r=>r.x)),y=median(win.map(r=>r.y));
+    const close=r=>Math.hypot(r.x-x,r.y-y)<.12;
+    if(Math.hypot(s.x-x,s.y-y)>.06||win.filter(close).length<win.length*.75)continue;
+    // Reject a brief flat patch while the hands are still climbing.
+    if(end.some(r=>r.t>s.t&&r.t<s.t+.24&&r.h>s.h+.16))continue;
+    return s;
+  }
+  // No hold visible. Prefer the first high turn before the club comes down.
+  return crest>=0?end[crest]:high;
+}
+
 /* 촘촘히 다시 잰 좌표로 다섯 순간의 시각을 정한다 */
 function findPositions(samples, sw) {
   const k = smooth(track(samples));
   const before = k.filter(s => s.t < sw.impact);
-  const top = before.filter(s => s.t >= sw.highFrom - .3).reduce((m, s) => s.h > m.h ? s : m);
+  const top = transition(before,sw);
   // 임팩트: 톱 다음에 손이 가장 낮은 순간. 흔들림을 줄이려고 바닥 근처 시각의 가운데를 쓴다
   const down = k.filter(s => s.t > top.t && s.t < sw.finishFrom + .001), low = down.reduce((m, s) => s.y > m.y ? s : m);
   const floor = down.filter(s => Math.abs(s.t - low.t) < .1 && low.y - s.y < .02);
@@ -120,13 +174,7 @@ function findPositions(samples, sw) {
   // 백스윙: 손이 가슴 높이를 지나는 순간(앞쪽 팔이 지면과 거의 나란한 때)
   const q = k.findIndex(s => s.t > address && s.t < top.t && s.h >= .62), a0 = k[q - 1], b0 = k[q];
   const back = q > 0 ? {t: a0.t + (b0.t - a0.t) * Math.min(1, Math.max(0, (.62 - a0.h) / (b0.h - a0.h || 1)))} : {t: (address + top.t) / 2};
-  // 피니시: 임팩트 뒤 손이 높이 올라간 다음 움직임이 가장 잦아든 순간
-  const aft = k.filter(s => s.t > impact), hi = aft.find(s => s.h >= HIGH) || aft[aft.length - 1];
-  const lower = aft.find(s => s.t > hi.t && s.h < LOW), end = aft.filter(s => s.t >= hi.t && !(lower && s.t >= lower.t));   // 클럽을 내리기 전까지
-  const peak = Math.max(...aft.map((s, n) => n ? speed(aft[n - 1], s) : 0));
-  const calm = (s, n) => n > 0 && speed(end[n - 1], s) < peak * .12, hold = (impact - top.t) * .8;   // 잠깐이 아니라 멈춰 있어야 피니시
-  const fin = end.find((s, n) => calm(s, n) && end.every((q, m) => q.t < s.t || q.t > s.t + hold || calm(q, m))) ||
-    end.filter(s => s.t <= hi.t + 4 * hold).pop() || hi;
+  const fin=finishPose(k,impact);
   const bClean = address!=null && q>0 && a0.h<.62 && b0.t-a0.t<.12-1e-9;
   const bHeight=bClean ? .62 : k.reduce((a,b)=>Math.abs(a.t-back.t)<=Math.abs(b.t-back.t)?a:b).h;
   return {A: address, B: back.t, T: top.t, I: impact, F: fin.t, bClean, bHeight};

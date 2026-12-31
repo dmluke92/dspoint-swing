@@ -193,16 +193,20 @@
     <div id="bugD"></div>
     <div class="body">
       <section class="sec w" id="secLink"></section>
-      <section class="sec w" id="secSummary"></section>
-      <section class="sec w" id="clubReport" aria-live="polite" hidden></section>
+      <section class="ask" id="ask"></section>
       <details id="secDetails" class="sec w detailsBox">
-        <summary>상세 수치 · 템포 · 4개 축 모두 보기</summary>
+        <summary>전체 분석 보기 · 템포와 클럽 궤도</summary>
+        <section class="sec" id="secSummary"></section>
+        <section class="sec" id="clubReport" aria-live="polite" hidden></section>
         <div class="detailsInner">
           <section class="sec" id="secTempo"></section>
           <section class="sec" id="secAxes"></section>
         </div>
+        <section class="sec" id="secLog"></section>
+        <section class="sec" id="secMedia"></section>
       </details>
-      <section class="sec w" id="secLog"></section>
+      <details id="shareBox" class="sec w detailsBox">
+        <summary>결과 카드 저장 · 공유</summary>
       <section class="sec w" id="secShare">
         <h2>결과 카드</h2>
         <div class="shr">
@@ -214,8 +218,7 @@
           </div>
         </div>
       </section>
-      <section class="sec w" id="secMedia"></section>
-      <section class="ask" id="ask"></section>
+      </details>
       <div class="end" id="end"></div>
     </div>
   </div>

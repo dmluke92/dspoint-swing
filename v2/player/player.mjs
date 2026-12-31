@@ -126,8 +126,11 @@ export function pane(x,m,i,ox,scale,o){
   if(o.evidence)renderEvidence(x,o.evidence,frame,point,w/h);
   if(o.path&&!o.evidence&&a){
     const start=m.tempo?.start??m.pos.A;
+    // At the downswing checkpoint show the rest of the comparison
+    // interval as well. The wrist marker still follows the selected frame.
+    const until=o.compareHands&&i===k.D?k.I:i;
     for(const [from,to,color] of [[0,k.T,'sky'],[k.T,k.I,'lime']]){
-      const pts=frames.slice(from,Math.min(i,to)+1).filter(f=>f.t>=start&&info(f)).map(f=>{
+      const pts=frames.slice(from,Math.min(until,to)+1).filter(f=>f.t>=start&&info(f)).map(f=>{
         const [x,y]=point(handPt(f));return {x,y};
       });
       const path=cleanPath(pts,a.torso*h);
@@ -162,7 +165,7 @@ export function draw(){
   if(!S.clip?.frames[S.i])return;
   const m=S.clip,k=m.keys,t=m.frames[S.i].t,two=S.on.compare&&S.other;
   if(cv.width!==1120||cv.height!==(two?700:1400)){cv.width=1120;cv.height=two?700:1400}
-  const options=side=>({...S.on,clubOverlay:true,evidence:side?null:evidence,
+  const options=side=>({...S.on,compareHands:!side&&!S.playing&&S.first?.id==='ott',clubOverlay:true,evidence:side?null:evidence,
     manual:evidence?[]:[...Object.values(marks),draft].filter(mark=>mark?.side===side)});
   const pairs=[[m,S.i]];
   if(two)pairs.push([two,two.frames.indexOf(nearest(two.frames,t-m.pos.I+two.pos.I))]);

@@ -112,7 +112,25 @@ export function takeaway(samples,pos){
   }
   return null;
 }
-export function tempo(pos,start){
+export function tempo(pos,start,frames,ball=false){
+  if(![start,pos.B,pos.T,pos.I].every(Number.isFinite))return null;
+  if(frames){
+    const path=track(frames.filter(f=>f.t<=pos.I+.11));
+    if(!path)return null;
+    // Timing precision depends on observations around the turn and strike,
+    // never on how long the finish was held or a target tempo ratio.
+    for(const t of [start,pos.T,pos.I]){
+      const nearby=path.filter(q=>Math.abs(q.t-t)<.105);
+      if(!nearby.some(q=>q.t<t-.001)||!nearby.some(q=>q.t>t+.001))return null;
+      if(nearby.some((q,i)=>i&&q.t-nearby[i-1].t>.09))return null;
+    }
+    const down=path.filter(q=>q.t>=pos.T&&q.t<=pos.I);
+    if(down.length<4||down.some((q,i)=>i&&q.t-down[i-1].t>.1))return null;
+    if(!ball){
+      const low=down.filter(q=>q.h<.25);
+      if(!low.length||pos.I-low[0].t>.15)return null;
+    }
+  }
   if(start==null||start>=pos.B||pos.B>=pos.T||pos.T>=pos.I)return null;
   return {start,back:pos.T-start,down:pos.I-pos.T};
 }
