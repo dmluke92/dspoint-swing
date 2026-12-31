@@ -2,7 +2,7 @@ import {$} from './common.mjs';
 import {reader,model,canvas} from '../engine/pose.mjs';
 import {createCameraGuard} from '../engine/geometry.mjs';
 
-const duration=5000,delay=3000;
+const duration=10000,delay=3000;
 const recordingTip='1초 멈췄다가 스윙하고 피니시를 1초 유지하세요.';
 let session;
 const cam=$('section#cam'),video=$('#camImg'),rec=$('#rec'),tip=$('#tip'),hint=$('#camHint');
@@ -49,7 +49,7 @@ function guideText(s){
   frame.classList.toggle('flip',s.flip);
   for(const b of angles)pressed(b,b.dataset.angle===s.angle);
   pressed(flip,s.flip);pressed(timer,s.delay);
-  rec.textContent=s.delay?'3초 뒤 시작':'바로 촬영 · 5초';
+  rec.textContent=s.delay?'3초 뒤 시작':'바로 촬영 · 10초';
 }
 
 function releaseGuide(s){
@@ -171,7 +171,7 @@ export async function camera(onFile,onError){
       s.deadline=performance.now()+delay;
       prepareSound();
       phase(s,'waiting');rec.textContent='기다리지 않고 촬영';
-      tip.textContent='곧 5초간 촬영합니다';hint.textContent='윤곽에 맞춰 준비 자세를 잡으세요.';
+      tip.textContent='곧 10초간 촬영합니다';hint.textContent='윤곽에 맞춰 준비 자세를 잡으세요.';
       const until=s.deadline;
       count.textContent='3';beep(s.audio,660);
       s.tick=setInterval(()=>{
