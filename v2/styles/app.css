@@ -152,15 +152,8 @@ legend{font-weight:700;font-size:.9375rem;margin-bottom:8px;color:var(--soft)}
 
 /* 촬영, 분석 중 */
 .stage{height:100svh;display:flex;flex-direction:column}
-.stage .say{padding:calc(16px + env(safe-area-inset-top)) var(--pad) 14px;text-align:center}
-.say p:first-child{font-size:1.75rem;font-weight:800;letter-spacing:-.035em;line-height:1.25}
 .view0{position:relative;flex:1;min-height:0;background:#000;overflow:hidden}
 .view0 video{width:100%;height:100%;object-fit:contain}
-.fr{position:absolute;inset:5% 7%;border:3px solid #ffffff99;border-radius:var(--r3);transition:border-color .25s}
-.fr.on{border-color:var(--lime)}
-.fr span{position:absolute;left:10px;padding:3px 10px;border-radius:var(--r1);background:#0a0e12d9;font-size:.9375rem;font-weight:700}
-.fr span:first-child{top:10px}.fr span:last-child{bottom:10px}
-.stage .act{padding:14px var(--pad) calc(12px + env(safe-area-inset-bottom));display:grid;justify-items:center}
 #busy{justify-content:center;padding:var(--pad);gap:24px}
 #busy canvas{width:min(100%,360px);aspect-ratio:4/5;border-radius:var(--r3);align-self:center;background:#000}
 #step{font-size:1.75rem;font-weight:800;letter-spacing:-.035em;text-align:center}
@@ -524,3 +517,54 @@ dialog::backdrop{background:#000a}
 #ask .btn{white-space:normal;height:auto;padding-block:12px}
 #secDetails>.sec,#shareBox>.sec{padding-inline:0}
 .bug .phaseName{font-weight:800;font-size:clamp(1rem,3.8vw,1.375rem)}
+
+/* Camera preview */
+#cam{height:100dvh;min-height:340px}
+#cam .view0{display:grid;place-items:center;isolation:isolate}
+#camImg{position:absolute;inset:0}
+#fr{position:absolute;pointer-events:none;color:white;filter:drop-shadow(0 1px 2px #000b)}
+#fr svg{display:block;width:100%;height:100%}
+#fr[data-angle="face"] .dtlFig,#fr[data-angle="dtl"] .faceFig{display:none}
+#fr.flip svg{transform:scaleX(-1)}
+#fr .camBody{fill:currentColor;fill-opacity:.12}
+#fr .camSeam{stroke-width:1.8;stroke-opacity:.64}
+#fr .camBall{fill:var(--lime);stroke:#161a10;stroke-width:1.5}
+#fr.on{color:var(--lime)}
+#camCount{z-index:1;background:#080d13a8;border-radius:50%;width:1.6em;text-align:center;font-size:clamp(44px,11vh,96px);font-weight:800;color:var(--lime);line-height:1.6}
+.camTop,.camActions,#camAngle,#camFlip,#camDelay{display:flex;align-items:center;justify-content:center;gap:8px}
+.camTop{padding:calc(9px + env(safe-area-inset-top)) 12px 9px;justify-content:space-between}
+.camTop button,#camDelay{min-height:44px;font-weight:700;font-size:.94rem;white-space:nowrap}
+#camAngle{gap:2px;background:var(--s2);padding:3px;border-radius:13px}
+#camAngle button{padding-inline:clamp(12px,4vw,28px);border-radius:10px;color:var(--soft)}
+#camAngle button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#camFlip{gap:5px}
+#camFlip[aria-pressed=true],#camDelay[aria-pressed=true]{color:var(--lime)}
+#camClose{padding-inline:6px}
+.camBottom{padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+.camHelp{text-align:center;margin-bottom:13px}
+#tip{font-size:1.15rem;font-weight:750}
+.camActions{gap:10px}
+#camDelay{background:var(--s2);border:1px solid var(--line);border-radius:var(--r2);min-height:56px;padding-inline:15px}
+#camDelay[aria-pressed=true]{border-color:currentColor}
+#rec{flex:1;padding-inline:9px;white-space:nowrap}
+#rec:before{content:"";height:14px;width:14px;border-radius:50%;background:var(--on)}
+#cam[data-phase="recording"] #rec{background:var(--coral)}
+#cam[data-phase="recording"] #rec:before{border-radius:3px}
+#cam[data-phase="recording"] #tip{color:var(--coral)}
+#cam[data-phase="recording"] #fr,#cam:not([data-phase="ready"]) #camDelay{display:none}
+#cam button:disabled{opacity:.52;cursor:default}
+@media(max-width:359px){
+  #rec{font-size:.95rem}
+  #camDelay{padding-inline:9px}.camTop{padding-inline:8px}
+  #camAngle button{padding-inline:10px}.camBottom{padding-inline:10px}
+}
+@media(max-height:490px) and (orientation:landscape){
+  #cam{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) 264px;grid-template-rows:auto 1fr;min-height:280px}
+  #cam .view0{grid-area:1/1/3/2}
+  #cam .camBottom{align-self:center}
+  #cam .camTop{padding-inline:6px;gap:4px}
+  #camAngle button{padding-inline:8px}
+  #camFlip{font-size:.85rem;gap:3px}
+  .camActions{flex-direction:column}
+  #camDelay,#rec{width:100%;min-height:46px}
+}

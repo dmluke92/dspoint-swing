@@ -31,7 +31,7 @@
   <symbol id="doc" viewBox="0 0 24 24"><path d="M6 3.500h9l4 4v13H6zM9 11h7M9 15h7"/></symbol>
   <symbol id="pin" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="chk" viewBox="0 0 24 24"><path d="M5 12.500l4.5 4.500L19 7"/></symbol>
-  <symbol id="cam" viewBox="0 0 24 24"><path d="M8.2 6.5 9.6 4.4h4.8l1.4 2.1h2.7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z"/><circle cx="12" cy="12.8" r="3.6"/></symbol>
+  <symbol id="cameraIcon" viewBox="0 0 24 24"><path d="M8.2 6.5 9.6 4.4h4.8l1.4 2.1h2.7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z"/><circle cx="12" cy="12.8" r="3.6"/></symbol>
   <symbol id="playc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10.2 8.6v6.8l5.2-3.4z"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
@@ -106,9 +106,9 @@
 
     <div class="pair">
       <button type="button" class="sub-card" id="shoot">
-        <svg class="i" aria-hidden="true"><use href="#cam"/></svg>
-        <strong>15초 카메라 촬영</strong>
-        <small id="shootSub">정면·후방 가이드</small>
+        <svg class="i" aria-hidden="true"><use href="#cameraIcon"/></svg>
+        <strong>카메라 촬영</strong>
+        <small id="shootSub">5초 · 자세 가이드</small>
       </button>
       <button type="button" class="sub-card sub-demo" id="demo">
         <svg class="i" aria-hidden="true"><use href="#playc"/></svg>
@@ -141,9 +141,52 @@
 </section>
 
 <section class="stage" id="cam" hidden>
-  <div class="say"><p id="tip" role="status"></p><p class="small">시작을 누르면 10초 뒤 15초 동안 촬영</p></div>
-  <div class="view0"><video id="camImg" muted playsinline></video><div class="fr" id="fr"><span>머리</span><span>발과 공</span></div></div>
-  <div class="act"><button class="btn" id="rec" type="button" disabled>시작</button><button class="txt" id="camClose" type="button">닫기</button></div>
+  <div class="camTop">
+    <div id="camAngle" role="group" aria-label="촬영 방향">
+      <button type="button" data-angle="dtl" aria-pressed="true">후방</button>
+      <button type="button" data-angle="face" aria-pressed="false">정면</button>
+    </div>
+    <button type="button" id="camFlip" aria-label="가이드 좌우 반전" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="i"><path d="M12 3v18" stroke-dasharray="2 3"/><path d="M8 5v14H2zM16 5v14h6z"/></svg>좌우 반전
+    </button>
+    <button class="txt" id="camClose" type="button">닫기</button>
+  </div>
+  <div class="view0">
+    <video id="camImg" muted playsinline></video>
+    <div id="fr" data-angle="dtl" aria-hidden="true">
+      <svg viewBox="0 0 400 720" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <g class="camFigure">
+          <path class="camFloor" d="M56 607H344" stroke-dasharray="7 9" stroke-width="2"/>
+          <g class="dtlFig">
+            <path class="camBody" d="M221 211Q235 204 240 191L238 178C241 155 263 146 282 157Q296 164 296 182L306 211Q304 215 286 201L282 209L274 213L264 225Q259 229 249 219L237 235C242 254 230 286 227 310L234 353L237 369L247 388L246 405L238 410L226 407L217 392L215 375L207 350L200 312L177 350L187 390Q201 434 197 461L184 524L176 579L192 588L207 593Q213 600 207 604H169L156 600L150 604H122L120 592L125 576L123 534Q119 518 126 482L131 460L116 423Q92 387 110 352L122 322L139 286Q160 236 186 221Q199 211 221 211Z"/>
+            <path class="camSeam" d="M239 177Q269 174 286 201M221 211L237 235M221 231Q197 232 197 264L200 312M110 351Q139 353 177 350M124 576L155 578L167 589L184 597L183 603M154 577L160 538L171 469L169 448L148 400M216 375L235 370M204 267L229 274"/>
+            <path d="M227 385L329 594L317 596Q309 601 319 604H338Q340 598 329 594"/>
+            <circle class="camBall" cx="346" cy="599" r="6"/>
+          </g>
+          <g class="faceFig" transform="translate(40 121.4) scale(.8)">
+            <path class="camBody" d="M178 218L179 204Q170 196 171 181Q171 153 200 152Q227 153 228 179L230 193L223 202L222 215L245 224Q266 228 272 254L269 300L257 331L239 366L246 399L256 458L260 516L266 572L281 587Q296 589 295 602H235L232 579L222 531L217 473L204 420L198 413L184 466L179 514L166 577L163 602H103Q100 591 119 586L132 571L138 518L140 456L151 395L158 363L139 325L127 282L128 260Q131 235 151 230Z"/>
+            <path class="camSeam" d="M172 182Q200 171 227 180M172 190Q193 204 225 190M179 204Q196 231 222 205M178 218L199 243L222 215M152 265L162 313L188 373L185 388L195 406L209 411L217 399L214 379L237 325L248 268M158 363L185 388M239 366L214 380M187 372L214 379M131 573L166 577M233 578L266 572M154 358L180 355M219 355L241 359"/>
+            <path d="M204 390L214 607L232 608Q243 612 237 616H213Q209 613 214 607"/>
+            <circle class="camBall" cx="246" cy="611" r="6"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <div id="camCount" aria-hidden="true" hidden></div>
+  </div>
+  <div class="camBottom">
+    <div class="camHelp">
+      <p id="tip" role="status">카메라 준비 중</p>
+      <p class="small" id="camHint">사람 윤곽에 맞춰 서세요</p>
+    </div>
+    <div class="camActions">
+      <button type="button" id="camDelay" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="i"><circle cx="12" cy="14" r="8"/><path d="M10 2h4M12 6V3M18 8l2-2m-8 4v4l3 2"/></svg>
+        3초 타이머
+      </button>
+      <button class="btn" id="rec" type="button" disabled>바로 촬영 · 5초</button>
+    </div>
+  </div>
 </section>
 
 <section class="stage" id="busy" hidden>

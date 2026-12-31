@@ -10,12 +10,13 @@ import {stop,drawCtl,seek,cancelDraw} from './player.mjs';
 
 S.log=[];
 S.mode='single';
+const cameraAvailable=()=>Boolean(navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
 function syncMode(){
   const compare=S.mode==='compare';
   $$('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
   $('#pickTitle').textContent=compare?'비교 영상 2개 불러오기':'스윙 영상 불러오기';
   $('#pickSub').textContent=compare?'같은 각도의 스윙 2개 선택':`앨범에서 선택 · ${S.concern==='all'?'기본 ':''}${concern().label}`;
-  $('#shootSub').textContent=compare?'지난 스윙과 같은 각도':'정면·후방 가이드';
+  $('#shootSub').textContent=!cameraAvailable()?'기본 카메라 열기':compare?'지난 스윙과 같은 각도':'5초 · 자세 가이드';
   $('#demoSub').textContent=compare?'프로 2스윙 바로 비교':'영상 없이 1초 체험';
 }
 function start(){
@@ -242,7 +243,7 @@ $('#demo').onclick=()=>run(null,false,S.mode==='compare');
 $('#home').onclick=$('#camClose').onclick=()=>home();
 $('#cancel').onclick=()=>home();
 $('#shoot').onclick=()=>{
-  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){
+  if(!cameraAvailable()){
     const input=document.createElement('input');
     input.type='file';input.accept='video/*';input.capture='environment';
     input.onchange=()=>{if(input.files.length)run(input.files[0])};
