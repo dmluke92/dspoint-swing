@@ -353,9 +353,21 @@ function measure(view, key, samples = []) {
   }
   return results;
 }
+// 한 장면의 관절 위치가 튀면 값 전체가 튄다. 앞뒤 reach장면까지의 중앙값을 쓴다.
+// 움직이는 구간은 앞뒤가 모두 있을 때만 중앙값이 제자리를 지킨다.
+export function steady(frames,key,reach=1){
+  const i=frames.findIndex(f=>f.t===key?.t);
+  if(i<0||!key.p)return key;
+  const near=n=>frames.slice(Math.max(0,i-n),i+n+1).filter(f=>f.p&&Math.abs(f.t-key.t)<=n*.055);
+  const mid3=(list,pick)=>median(list.map(pick)),win=near(reach);
+  const edges=[reach,reach+1].map(n=>near(n).map(f=>f.edge).filter(Boolean)).find(e=>e.length>reach);
+  const edge=edges?{l:mid3(edges,e=>e.l),r:mid3(edges,e=>e.r)}:key.edge;
+  if(win.length<2*reach+1)return {...key,edge};
+  return {...key,edge,p:key.p.map((_,j)=>({x:mid3(win,f=>f.p[j].x),y:mid3(win,f=>f.p[j].y),v:mid3(win,f=>f.p[j].v)}))};
+}
 // 후방 어드레스의 그립 높이에서 허벅지 중심선까지의 수평 간격.
-function addressGap(A,a,square,ball,pc){
-  if(!square||!(Math.max(A.p[25].v,A.p[26].v)>=.35))return null;
+function addressGap(A,a,ball,pc){
+  if(!(Math.max(A.p[25].v,A.p[26].v)>=.35))return null;
   const wr=handPt(A),fpts=[17,18,19,20].map(i=>A.p[i]).filter(p=>p?.v>=.35);
   const avg=k=>fpts.reduce((s,p)=>s+p[k],0)/fpts.length;
   const grip=fpts.length?{x:wr.x*.45+avg('x')*.55,y:wr.y*.45+avg('y')*.55}:wr;
@@ -392,9 +404,13 @@ function measureRaw(view, key, samples) {
     const upright = k => { const b = body(k.p); return {v: tilt(a) - tilt(b), pts: [b.head, b.hip], evidence:{baseline:[a.head,a.hip]}}; };
     const leg = trail.map(n => A.p[n]);
     const after = F.p ? samples.filter(s => usable(s) && s.t >= F.t && s.t <= F.t + .6).map(s => s.p[23].x + s.p[24].x - 2 * s.p[front].x) : [];
+    // 윤곽이나 발 정렬 때문에 직접 잴 수 없을 때 골반 관절에서 얻는 추정 재료.
+    // 톱에서는 골반이 돌아 관절이 윤곽보다 평균 2.8%p 앞에 보인다(프로·회원 12스윙, 보정 뒤 대부분 허용 차이 3 안).
+    const hipShift = k => pc((body(k.p).hip.x-k.p[front].x-a.hip.x+A.p[front].x)*ball);
     return {
+      guess: {deep: hipShift(T)-2.8, ee: hipShift(I), close: addressGap(A,a,ball,pc)?.v},
       ...plane(samples,A,T,I,ball),
-      close: addressGap(A,a,square,ball,pc),
+      close: square?addressGap(A,a,ball,pc):null,
       tall: {v: 90 - Math.atan2((a.sh.x - a.hip.x) * ball, a.hip.y - a.sh.y) * DEG, pts: [a.sh, a.hip]},
       knee: {v: angle(...leg), pts: leg},
       up: head(B),
@@ -416,6 +432,8 @@ function measureRaw(view, key, samples) {
   const hangLimit=pc(Math.min((a.hip.x+mi.x-i.hip.x)*target,(a.hip.x-i.hip.x)*target))+3;
   return {
     target,
+    // 카메라가 조금 돌아 어드레스 머리가 앞에 보이면 그만큼을 빼고 톱에서 더 움직인 양만 본다
+    guess: {rsa: pc((t.head.x-t.hip.x-a.head.x+a.hip.x)*target)},
     // 오른손이 아래에 있어서 앞쪽 어깨가 조금 높은 게 자연스럽다
     level: {v: pc(A.p[sh].y - A.p[other].y), pts: [A.p[other], A.p[sh]]},
     drift: b ? {v: pc(Math.min((a.head.x - b.head.x) * target, (a.head.x + mb.x - b.head.x) * target)), line: a.head.x + mb.x, now: b.head.x, high: true, evidence:{rawLine:a.head.x,foot:rearFoot,anchor:'rear'}} : null,

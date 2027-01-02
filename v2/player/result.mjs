@@ -1,4 +1,4 @@
-import {S,C,$,$$,ic,fill,concern,club,radios,ratio,title,sig,val,tone,toast} from './common.mjs';
+import {S,C,$,$$,ic,fill,concern,club,radios,ratio,title,clear,sig,val,shown,tone,toast} from './common.mjs';
 import {primary,order,coverage,roleOf,verdictItems,canCoach} from '../engine/decision.mjs';
 import {historyPanel} from '../storage/journal.mjs';
 import {drawCard,drawRatio} from '../cards/card.mjs';
@@ -7,6 +7,7 @@ import {draw,drawCtl,seek,showEvidence,resetTools} from './player.mjs';
 function band(item){
   const {id,state,v,soft,error,disagree}=item;
   if(state==='unread')return '<p>'+C.states.unread.line+'</p>';
+  if(item.est)return `<p>${shown(item)} · 자체 기준 ${val(id,soft)}${item.low?' 이상':''}</p><p class="small">${C.result.est_note}</p>`;
   const lo=Math.min(v-(error||0),soft),hi=Math.max(v+(error||0),soft),span=Math.max(1,hi-lo);
   const X=n=>24+312*(n-lo)/span,color='var(--'+tone[state]+')';
   const note=error==null?C.result.error_none:fill(C.result.error_line,{error,unit:C.items[id].unit==='%'?'%p':C.items[id].unit});
@@ -34,12 +35,19 @@ function readPlain({id,v,soft}){
     return `측정값은 ${val(id,v)}예요 (기준 ${val(id,soft)})`;
   return fill(C.items[id].read_plain,{value:val(id,v),soft:val(id,soft)});
 }
+// 얼마나 벗어났는지를 측정값 그대로 말한다. 기준에 못 미친 값을 문제로 부풀리지 않는다.
+function severity(item){
+  const k=C.result.severity;
+  if(item.state==='unread'||S.clip.demo)return '';
+  const line=item.state==='borderline'&&!clear(item)?k.near:k[item.state];
+  return fill(line,{count:S.coverage.measured,value:shown(item),soft:val(item.id,item.soft)+(item.low?' 이상':'')});
+}
 function header(){
   const {id,state}=S.first;
   const {partial,measured,total,unread}=S.coverage;
-  const focusLabel=partial?'부분 확인':state==='flag'?'#1 먼저 살펴볼 곳':
-    state==='borderline'?'판단 보류':state==='stable'?'이번 스윙':'분석 결과';
-  const subtitle=partial?(S.clip.demo?'일부 항목 생략 (프로 예시)':`측정 제외 ${unread}개`):'';
+  const focusLabel=partial?'부분 확인':state==='flag'||clear(S.first)?'제일 먼저 고칠 곳':state==='borderline'?'제일 먼저 확인할 곳':
+    state==='stable'?(S.clip.demo?'이번 스윙':'다음으로 다듬을 곳'):'분석 결과';
+  const subtitle=partial?(S.clip.demo?'일부 항목 생략 (프로 예시)':`측정 제외 ${unread}개`):severity(S.first);
   const tile=partial?`<b>${measured}/${total}</b>`:state==='stable'?ic('chk') :`<span class="phaseName">${C.player.positions[id==='ott'?'D':S.first.at]}</span>`;
   $('#bugM').innerHTML=$('#bugD').innerHTML=`<div class="bug ${partial?'unread':state}"><div class="tile">${tile}</div><div class="what"><span class="focusLabel">${focusLabel}</span><h1 tabindex="-1">${title()}</h1>${subtitle?'<p>'+subtitle+'</p>':''}</div></div>`;
 }
@@ -136,9 +144,9 @@ function axisRow(c){
   const it=C.items[c.id],role=roleOf(c.id),guide=role==='guide',ref=role==='reference';
   const badge=guide?'<span class="ref">그림 확인</span>':ref?
     '<span class="ref">참고 · '+(c.v==null?'측정 제외':val(c.id,c.v))+'</span>':
-    sig(c.state,c.v==null?C.states.unread.short:val(c.id,c.v));
+    sig(c.state,c.v==null?C.states.unread.short:shown(c));
   const desc=guide?it.plain:c.v==null?C.states.unread.reasons[c.reason]||C.states.unread.line:
-    it.plain+' · '+(c.error==null?C.result.error_none:'허용 차이 ±'+val(c.id,c.error));
+    it.plain+' · '+(c.est?C.result.est_note:c.error==null?C.result.error_none:'허용 차이 ±'+val(c.id,c.error));
   return `<button type="button" data-item="${c.id}" data-role="${role}"><b>${it.name}</b>${badge}
     <span class="small">${desc}</span></button>`;
 }
@@ -166,7 +174,7 @@ function message(){
   const note=(S.concern==='all'?'':'\n고민 · '+concern().label)+(S.place?'\n희망 지역 · '+S.place:'');
   if(S.clip.demo)return '프로님, 스윙랩 예시를 봤어요. 제 '+club().label+' 스윙도 상담받을 수 있을까요?'+note;
   return fill(t,{
-    question:C.items[f.id].question,view:C.views[S.clip.view],club:club().label
+    title:title(),question:C.items[f.id].question,view:C.views[S.clip.view],club:club().label
   })+note;
 }
 function feedbackMessage(){
@@ -179,11 +187,13 @@ function drawMedia(){
 export function drawAsk(){
   const k=C.kakao_cta;
   const open=$('#ask').querySelector?.('details')?.open;
-  const heading=S.clip.demo?'내 스윙도 궁금하신가요?':S.first.state==='borderline'?'이 동작을 꼭 고쳐야 할까요?':k.title;
-  $('#ask').innerHTML=`<div><h2>${heading}</h2><pre id="msg">${message()}</pre></div>
-    <div class="ask-btns"><button class="btn" type="button" data-ask>${k.button}</button><p class="small">${k.body}</p>
-    <details${open?' open':''}><summary>레슨 지역 · 영상 피드백 문의</summary>
-    <div class="places" role="radiogroup" aria-label="레슨 지역">${radios('place',k.place_options.map(p=>({id:p,l:p})),S.place,'l')}</div>
+  const found=!S.clip.demo&&!S.coverage.partial&&(S.first.state==='flag'||clear(S.first));
+  const heading=S.clip.demo?'내 스윙도 궁금하신가요?':found?k.title_problem:k.title;
+  $('#ask').innerHTML=`<div><h2>${heading}</h2><p>${found?k.why_problem:k.why}</p></div>
+    <div class="ask-btns"><div class="places" role="radiogroup" aria-label="레슨 지역">${radios('place',k.place_options.map(p=>({id:p,l:p})),S.place,'l')}</div>
+    <button class="btn" type="button" data-ask>${k.button}</button><p class="small">${k.body}</p>
+    <pre id="msg">${message()}</pre>
+    <details${open?' open':''}><summary>방문이 어려우면 · 영상 피드백 문의</summary>
     <button class="btn q" type="button" data-feedback>${k.feedback_button}</button>
     <p class="small">${k.feedback_note}</p><a class="txt" href="${C.contents.blog_first_lesson.url}" target="_blank" rel="noopener">${k.secondary}</a></details>
     <a id="openChat" hidden class="txt" href="${C.contents.kakao.url}" target="_blank" rel="noopener">카카오톡 직접 열기</a></div>`;
@@ -249,7 +259,7 @@ function summary(){
       return `<button type="button" data-jump="${ref.at}"><b>${label}</b><span class="ref">참고</span>
         <span class="refValues">${group.map(i=>C.items[i.id].name+' '+val(i.id,i.v)).join(' · ')}</span></button>`;
     }
-    return `<button type="button" data-jump="${c.at}"><b>${label}</b>${sig(c.state,c.v==null?'측정 제외':C.items[c.id].name+' '+val(c.id,c.v))}</button>`;
+    return `<button type="button" data-jump="${c.at}"><b>${label}</b>${sig(c.state,c.v==null?'측정 제외':C.items[c.id].name+' '+shown(c))}</button>`;
   });
   cards.push(`<button data-jump="T"><b>스윙 템포</b><span class="ratio">${tempo?'◷ '+ratio(tempo)+' : 1':'— 측정 제외'}</span></button>`);
   const more=verdictItems(items).filter(i=>i.id!==S.first.id&&['flag','borderline'].includes(i.state)),chips=[];

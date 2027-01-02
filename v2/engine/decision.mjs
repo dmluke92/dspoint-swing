@@ -33,10 +33,32 @@ export function consensus(view,measurements) {
     return {...decide(c,reads),reads,evidenceReads:pair.map(r=>r?.evidence??null),ruleVersion:RULE_VERSION};
   });
 }
+// 추정값으로 받아들이는 범위. 프로·회원 영상 168편에서 실제로 나온 값의 바깥은 버린다.
+const RANGE={tall:[50,76],knee:[140,180],up:[-7,8],flat:[40,100],bendT:[-12,16],bend:[-5,19],rise:[-18,12],deep:[-9,7],ee:[-6,8],
+  close:[5,45],ott:[-25,30],depth:[-35,10],rsa:[-13,5],sway:[-5,11],hang:[-17,8]};
+// 두 읽기가 어긋나면 그 두 값에서, 읽지 못했으면 다른 관절로 얻은 값에서 추정한다.
+// 추정만으로 '확인 필요'를 확정하지 않고, 근거가 하나도 없으면 비워 둔다.
+export function estimate(item,guesses=[]){
+  const range=RANGE[item.id];
+  if(item.v!=null||!range)return item;
+  const reads=(item.reads??[]).filter(Number.isFinite);
+  const c=(reads.length?reads:guesses).filter(v=>Number.isFinite(v)&&v>=range[0]&&v<=range[1]);
+  if(!c.length)return item;
+  const v=c.reduce((a,b)=>a+b,0)/c.length,over=item.low?v<=item.soft:v>=item.soft;
+  return {...item,v,state:over?'borderline':'stable',est:true,disagree:over&&c.some(n=>item.low?n>item.soft:n<item.soft),reason:undefined};
+}
 export const order=['flag','borderline','stable','unread'];
 function ranked(items,priority) {
   const rank=id=>priority.includes(id)?priority.indexOf(id):priority.length;
-  return [...items].sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state)||rank(a.id)-rank(b.id))[0];
+  // 같은 상태면 두 읽기가 모두 가리킨 것이 먼저라야 같은 영상에서 답이 바뀌지 않는다.
+  // 안정끼리는 기준에 가장 가까운 것을 보되, 허용 차이 안의 순위는 잴 때마다 바뀌므로 고민별 순서로 정한다.
+  const unsure=i=>i.est||i.disagree?1:0;
+  const over=i=>Number.isFinite(i.v)?(i.low?i.soft-i.v:i.v-i.soft)/(i.error||1):0;
+  const sorted=[...items].sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state)||
+    unsure(a)-unsure(b)||(a.state==='stable'?over(b)-over(a):0)||rank(a.id)-rank(b.id)),first=sorted[0];
+  if(first?.state!=='stable')return first;
+  return sorted.filter(i=>i.state==='stable'&&unsure(i)===unsure(first)&&over(i)>=over(first)-1)
+    .sort((a,b)=>rank(a.id)-rank(b.id))[0];
 }
 export function primary(items,priority=[]) {
   const eligible=verdictItems(items);
@@ -47,7 +69,9 @@ export function coverage(items,priority=[]){
   const eligible=verdictItems(items),total=eligible.length;
   const excluded=eligible.filter(i=>i.state==='unread'),unread=excluded.length;
   const priorityUnread=excluded.filter(i=>priority.includes(i.id)).length;
-  return {total,measured:total-unread,unread,priorityUnread,partial:unread>0&&primary(eligible,priority)?.state==='stable',
+  return {total,measured:total-unread,unread,priorityUnread,
+    // 절반 넘게 못 봤을 때만 부분 확인으로 답을 미룬다. 그보다 적으면 측정한 항목 안에서 답한다.
+    partial:unread*2>total&&primary(eligible,priority)?.state==='stable',
     allTotal:items.length,allMeasured:items.filter(i=>i.state!=='unread').length};
 }
 

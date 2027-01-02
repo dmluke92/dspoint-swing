@@ -1,7 +1,7 @@
 // Defer WebCodecs dependencies so an older WebView can still use native video.
 const media=()=>import('../assets/mediabunny.mjs');
-import {SKEW,handPt,body,findSwings,preferredSwing,findPositions,findDownswing,findView,plausible,usable,median,measure,findBalls,leaveTime} from './geometry.mjs';
-import {RULE_VERSION,takeaway,tempo,nearest,consensus,agrees} from './decision.mjs';
+import {SKEW,handPt,body,findSwings,preferredSwing,findPositions,findDownswing,findView,plausible,usable,median,measure,steady,findBalls,leaveTime} from './geometry.mjs';
+import {RULE_VERSION,takeaway,tempo,nearest,consensus,agrees,estimate} from './decision.mjs';
 import {pixels,scan,topReading,headReading} from './club.mjs';
 import {reader,model,canvas} from './pose.mjs';
 import {registerClip,releaseClip,appendPreview,setGhost,reserveWorkspace,trackDecoder,objectUrl,revokeUrl} from '../player/cache.mjs';
@@ -437,11 +437,14 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
     if(view==='slant')throw Error('카메라 각도가 비스듬합니다. 후방은 공과 타깃 선과 나란히, 정면은 가슴을 마주 보고 다시 찍어 주세요.');
     const tD=findDownswing(frames,pos,bClean,bHeight);
     const down=tD==null?null:nearest(good,tD);
-    const verify=frames.filter(s=>(s.t>=pos.F&&s.t<=pos.F+.6)||(view==='dtl'&&s.t>=pos.A&&s.t<=pos.I)),reflected=[];
+    const verify=frames.filter(s=>(s.t>=pos.F&&s.t<=pos.F+.6)||(view==='dtl'&&s.t>=pos.A&&s.t<=pos.I)),mirrored=[];
     const clubRows=[];
     let background=null;
     const nearby=view==='face'?frames.filter(f=>Math.abs(f.t-pos.T)<.077&&usable(f)):[];
-    const wanted=new Set([...Object.values(original),...verify,down,...nearby]);
+    // 어드레스는 모든 값의 기준이라 더 넓게, 움직이는 장면은 바로 앞뒤만 함께 읽는다.
+    const reach=k=>k==='A'?2:1;
+    const beside=Object.keys(original).flatMap(k=>frames.slice(Math.max(0,keys[k]-reach(k)),keys[k]+reach(k)+1));
+    const wanted=new Set([...Object.values(original),...verify,down,...nearby,...beside]);
     const ordered=frames.filter(f=>wanted.has(f));
     let count=0;
     for await(const [f,raw] of originals(ordered,false)){
@@ -462,7 +465,7 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
       }
       const flipped=read(raw,f.t,true);
       for(const k of 'ABTIF')if(original[k]===f)mirror[k]=flipped;
-      if(verify.includes(f))reflected.push(flipped);
+      mirrored.push(flipped);
       if(f===down&&f.t>pos.T&&f.t<pos.I&&agrees(f,flipped)){
         keys.D=frames.indexOf(f);pos.D=f.t;
       }
@@ -470,20 +473,34 @@ async function processSwing(track,video,duration,progress,signal,club='iron',opt
     }
     keys.D??=null;pos.D??=null;
     checkAbort(signal);
-    const reliable=Object.fromEntries(Object.keys(original).map(k=>[k,agrees(original[k],mirror[k])]));
+    const firm={},firmMirror={},reliable={},borrowed={};
+    // 그 장면을 두 번 읽은 결과가 어긋나면, 두 읽기가 일치하는 가장 가까운 장면을 빌린다(초).
+    const reachTime={A:.15,B:.08,T:.12,I:.04,F:.15};
+    for(const k of Object.keys(original)){
+      firm[k]=steady(frames,original[k],reach(k));
+      firmMirror[k]=steady(mirrored,mirror[k],reach(k));
+      reliable[k]=agrees(firm[k],firmMirror[k]);
+      if(reliable[k])continue;
+      const gap=f=>Math.abs(f.t-pos[k]);
+      const pair=mirrored.filter(m=>gap(m)<=reachTime[k]).sort((a,b)=>gap(a)-gap(b))
+        .map(m=>[frames.find(f=>f.t===m.t),m]).find(([f,m])=>f&&agrees(f,m));
+      if(pair){[firm[k],firmMirror[k]]=pair;reliable[k]=borrowed[k]=true}
+    }
     background=null;
     clip.clubReference=reliable.A?clip.shaftSource:null;
     clip.clubTrace=view==='face'?{top:reliable.T?topReading(clubRows,keys.T):null}:
       headReading(clubRows,frames,keys,clip.shaft,clip.clubReference);
-    const first=measure(view,original,frames);
-    const second=mirror.A.p&&mirror.T.p&&mirror.I.p?measure(view,mirror,reflected):{};
+    const first=measure(view,firm,frames);
+    const second=mirror.A.p&&mirror.T.p&&mirror.I.p?measure(view,firmMirror,mirrored):{};
     const items=consensus(view,[first,second]);
     for(const c of items){
       // 피니시 발목이나 판정 항목을 두 번 읽은 값이 크게 어긋나면 평균값을 표시하지 않는다.
       const footMismatch=c.id==='stand' && c.hi-c.lo>2*c.error;
-      if(!reliable.A||!reliable[c.at]||(c.id==='ott'&&!reliable.T)||footMismatch||c.reason==='doubt'){
+      if(!reliable.A||!reliable[c.at]||(c.id==='ott'&&!reliable.T)||footMismatch){
         c.state='unread';c.v=null;c.reason='doubt';
-      }
+      }else Object.assign(c,estimate(c,[first,second].map(m=>m.guess?.[c.id])));
+      if(c.v!=null&&(borrowed.A||borrowed[c.at]||(c.id==='ott'&&borrowed.T)))
+        Object.assign(c,{est:true,state:c.state==='flag'?'borderline':c.state});
       if(c.id==='close'&&c.v==null){
         c.reason=Math.abs(original.A.p[27].x-original.A.p[28].x)>SKEW/100*body(original.A.p).len?'slant':'doubt';
       }else if(c.v==null&&!c.reason)c.reason=['ott','depth'].includes(c.id)?'hands':c.id==='hold'?'short':c.id==='rsa'?'slant':(['ee','deep'].includes(c.id)&&Math.abs(original.A.p[27].x-original.A.p[28].x)>SKEW / 100*body(original.A.p).len?'slant':'clothes');

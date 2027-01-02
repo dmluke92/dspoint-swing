@@ -48,7 +48,7 @@ function renderEvidence(x,item,frame,point,aspect){
     if(ev.limitedByHip&&!labels.includes('골반 제한'))labels.push('골반 제한');
     if(ev.pairs&&!labels.includes('같은 높이 비교'))labels.push('같은 높이 비교');
   });
-  if(!reads.some(Boolean)&&item.state!=='unread')labels.push('원본 좌표 없음');
+  if(!reads.some(Boolean)&&item.state!=='unread')labels.push(item.est?'다른 관절로 추정':'원본 좌표 없음');
   x.fillStyle='#070a0de6';x.fillRect(10,638,540,50);
   x.fillStyle='#fff';x.font='700 24px sans-serif';
   x.fillText(['근거',C.items[item.id].name,...labels].join(' · '),20,671,514);

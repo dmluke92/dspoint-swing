@@ -38,7 +38,7 @@ export async function entryFor(clip,club){
   const url=thumb.toDataURL('image/jpeg',.72);
   thumb.width=0;
   return {date:Date.now(),view:clip.view,club,thumb:url,
-    tempo:clip.tempo,timingVersion:2,ruleVersion:RULE_VERSION,values:Object.fromEntries(clip.items.filter(i=>roleOf(i.id)!=='guide').map(i=>[i.id,i.v]))};
+    tempo:clip.tempo,timingVersion:2,ruleVersion:RULE_VERSION,values:Object.fromEntries(clip.items.filter(i=>roleOf(i.id)!=='guide').map(i=>[i.id,i.est?null:i.v]))};
 }
 
 const day=row=>new Date(row.date).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'});

@@ -77,7 +77,7 @@ async function render(id,photo,sequence){
   if(!partial&&first.state==='stable'){x.strokeStyle='#14100a';x.lineWidth=16;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(M+40,by+106);x.lineTo(M+86,by+150);x.lineTo(M+176,by+56);x.stroke()}
   else{const value=partial?`${measured}/${total}`:val(first.id,first.v);F(136);F(Math.min(136,Math.floor(264/x.measureText(value).width*136)));txt(value,M,by+138,'#14100a')}
   const TX=M+tw+30;F(52);const words=title().split(' ');let l1='';while(words.length&&x.measureText((l1+' '+words[0]).trim()).width<W-TX-M)l1=(l1+' '+words.shift()).trim();
-  const l2=words.join(' ');txt(l1,TX,by+(l2?72:92));if(l2)txt(l2,TX,by+132);F(30,700);txt(partial?`핵심 판정 부분 확인 · 제외 ${unread}개`:first.state==='stable'?'핵심 판정 안정 · 참고 별도':C.states[first.state].label+' · '+C.items[first.id].name,TX,by+(l2?178:146),sk);
+  const l2=words.join(' ');txt(l1,TX,by+(l2?72:92));if(l2)txt(l2,TX,by+132);F(30,700);txt(partial?`핵심 판정 부분 확인 · 제외 ${unread}개`:first.state==='stable'?'핵심 판정 안정 · 참고 별도':C.states[first.state].label+(first.est?' · 추정':'')+' · '+C.items[first.id].name,TX,by+(l2?178:146),sk);
   /* 템포 */
   const ty=by+272,bw=W-M*2; if(d.tempo){const {back,down}=d.tempo,bk=bw*back/(back+down);F(44);txt(fill(s.tempo_line,{ratio:ratio(d.tempo)}),M,ty);
   F(28,600);x.textAlign='right';txt(`백스윙 ${back.toFixed(2)}초, 다운스윙 ${down.toFixed(2)}초`,W-M,ty,col('soft'));x.textAlign='left';
